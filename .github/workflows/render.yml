@@ -1,0 +1,93 @@
+name: Render Full Film (20-Machine Parallel Cluster)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+
+  render:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: System libs for headless Chrome
+        run: sudo apt-get update && sudo apt-get install -y libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2
+      - run: npm ci --no-audit --no-fund
+      - name: Render shard ${{ matrix.chunk }} / 20 (Full 4-vCPU / 16GB RAM)
+        run: |
+          TOTAL=$(node -e "const fs=require('fs');const m=fs.readFileSync('src/data/timeline.ts','utf8').match(/ENVELOPE[^=]*=\s*\[([^\]]+)\]/);console.log(m[1].split(',').length)")
+          PER=$(( (TOTAL + 19) / 20 ))
+          echo "Total frames: $TOTAL, per machine (20 shards): $PER"
+          START=$(( ${{ matrix.chunk }} * PER ))
+          END=$(( START + PER - 1 ))
+          if [ $END -ge $TOTAL ]; then END=$(( TOTAL - 1 )); fi
+          echo "Rendering frames $START-$END on machine ${{ matrix.chunk }}"
+          npx remotion render src/index.ts Film out/chunk-${{ matrix.chunk }}.mp4 --props='{"audio":false}' --frames=$START-$END --muted --codec=h264 --crf=17 --pixel-format=yuv420p --concurrency=4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: out/chunk-${{ matrix.chunk }}.mp4
+          retention-days: 5
+
+  merge:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+          pattern: chunk-*
+          merge-multiple: true
+      - name: Generate synchronized procedural SFX track (public/sfx_mix.wav)
+        run: node scripts/gensfx.mjs
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Concatenate 20 shards + mux master narration & SFX
+        run: |
+          for i in $(seq 0 19); do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
+          ffmpeg -y -f concat -safe 0 -i list.txt -i public/narration.wav -i public/sfx_mix.wav \
+            -filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[a]" \
+            -map 0:v:0 -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest pata-ghor-signboard.mp4
+          ls -lh pata-ghor-signboard.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pata-ghor-signboard-final
+          path: pata-ghor-signboard.mp4
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Rendered across 20 parallel GitHub Actions machines with Remotion (30fps, 1920x1080, 40 shots SH01-SH40, master narration + synchronized Foley SFX muxed, commit ${GITHUB_SHA::7})."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest pata-ghor-signboard.mp4 --clobber
+            gh release edit latest --title "বোর্ডটা সুন্দর, নামটা কই? (PataGhor Signboard) — Final Render" --notes "$NOTES"
+          else
+            gh release create latest pata-ghor-signboard.mp4 --title "বোর্ডটা সুন্দর, নামটা কই? (PataGhor Signboard) — Final Render" --notes "$NOTES"
+          fi

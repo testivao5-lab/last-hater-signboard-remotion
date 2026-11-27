@@ -16,6 +16,7 @@ import { SCENES } from './scenes';
 import { smoothEmotion } from './lib/emotion';
 import { LightLayer, RimDefs, ShadeLayer, Texture, TextureDefs, rigFor } from './art/Lighting';
 
+export { Texture, TextureDefs };
 export const PRE_DISSOLVE_FRAMES = 10;
 
 const AtmosphereMotes: React.FC<{ t: number; warm: boolean; id: number }> = ({ t, warm, id }) => {

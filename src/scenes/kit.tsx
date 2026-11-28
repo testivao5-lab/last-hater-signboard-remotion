@@ -79,7 +79,8 @@ function sideShift(cam: Cam, actors: ActorSpec[]): number {
     .map((a) => {
       const r = 96 * (a.scale ?? 1) * (CHARS[a.id]?.height ?? 1) + 10 / z;
       const hx = headX(a);
-      return { l: hx - r, r: hx + r, w: 2 * r };
+      const bw = 125 * (a.scale ?? 1) * (CHARS[a.id]?.height ?? 1);
+      return { l: hx - r, r: hx + r, w: 2 * r, bl: a.x - bw, br: a.x + bw };
     });
   const badness = (sh: number) => {
     const c = clamp(cx + sh, lo, hi);
@@ -89,6 +90,11 @@ function sideShift(cam: Cam, actors: ActorSpec[]): number {
     for (const h of heads) {
       const vis = Math.max(0, Math.min(h.r, vr) - Math.max(h.l, vl)) / h.w;
       if (vis > 0.02 && vis < 0.98) b += Math.min(vis, 1 - vis) * 4 + 0.2;
+      else if (vis <= 0.02) {
+        // head is out: a thin strip of torso/arm poking in at the edge reads as a mistake
+        const strip = Math.max(0, Math.min(h.br, vr) - Math.max(h.bl, vl)) / (h.br - h.bl);
+        if (strip > 0.01 && strip < 0.6) b += 0.15 + strip * 1.5;
+      }
     }
     return b + Math.abs(sh) / half;
   };
@@ -97,6 +103,7 @@ function sideShift(cam: Cam, actors: ActorSpec[]): number {
   for (const h of heads) {
     const m = 6 / z;
     cands.push(h.l - (cx - half) - m, h.r - (cx - half) + m, h.r - (cx + half) + m, h.l - (cx + half) - m);
+    cands.push(h.br - (cx - half) + m, h.bl - (cx + half) - m);
   }
   let best = 0;
   let bestB = badness(0);

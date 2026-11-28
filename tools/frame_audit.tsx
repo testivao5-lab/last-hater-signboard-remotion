@@ -64,6 +64,14 @@ for (let i = 0; i < SCENE_COUNT; i++) {
       const cutR = X + R > 1920 && X - R < 1920;
       const visFrac = cutL ? (X + R) / (2 * R) : cutR ? (1920 - (X - R)) / (2 * R) : 1;
       mark(key + 'sl', a.walk == null && (cutL || cutR) && Y > 0 && Y < 1080 && visFrac < 0.85, i, 'sliver', a.id, t, `vis ${(visFrac * 100).toFixed(0)}%`);
+      // body strip: head is out at the side but a thin strip of torso pokes into frame
+      {
+        const BH = 125 * s * z; // torso + arms + loose clothing
+        const [Xb, Yb] = scr(a.x, y - 380 * s);
+        const headOutSide = X + R <= 0 || X - R >= 1920;
+        const strip = Xb < 960 ? Xb + BH : 1920 - (Xb - BH);
+        mark(key + 'bs', a.walk == null && headOutSide && Yb > 0 && Yb < 1080 && strip > 6 && strip < BH * 1.2, i, 'bodystrip', a.id, t, `px ${strip.toFixed(0)}`);
+      }
       // top cut with eyes in frame
       const eyesY = scr(a.x, headTop + 125 * s)[1];
       mark(key + 'tc', bodyInX && Y - R < -12 && eyesY > 0, i, 'topcut', a.id, t);
@@ -91,7 +99,7 @@ for (let i = 0; i < SCENE_COUNT; i++) {
     delete open[k];
   }
 }
-const minDur: Record<string, number> = { sliver: 0.5, topcut: 0.3, headless: 2.5, overlap: 0.3, empty: 6, handhead: 0.6 };
+const minDur: Record<string, number> = { sliver: 0.5, topcut: 0.3, headless: 2.5, overlap: 0.3, empty: 6, handhead: 0.6, bodystrip: 0.4 };
 const rep = runs.filter((r) => r.t1 - r.t0 >= minDur[r.kind]).sort((a, b) => a.shot - b.shot || a.t0 - b.t0);
 for (const r of rep)
   console.log(`SH${String(r.shot + 1).padStart(2, '0')} ${r.kind.padEnd(8)} ${r.who.padEnd(6)} ${r.t0.toFixed(1)}-${r.t1.toFixed(1)}s (f${Math.round((sceneStart(r.shot) + r.t0) * FPS)}) ${r.info} cam@${r.cam ?? ''}`);

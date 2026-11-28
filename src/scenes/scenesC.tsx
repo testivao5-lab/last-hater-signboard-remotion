@@ -121,7 +121,7 @@ export const sh29 = (c: Ctx): SceneOut => {
     worktable: true,
     cam: cutCam(c, [
       [0, [1180, 470, 1.5], [1220, 462, 1.62]],
-      [tBoard, [1265, 580, 2.6], [1270, 576, 2.75]],
+      [tBoard, [1300, 500, 2.0], [1305, 495, 2.1]],
       [tTest, [1200, 455, 1.7], [1210, 450, 1.8]],
     ]),
     bgFront: <DoorwayLife g={g} sid="sh29" />,
@@ -1219,6 +1219,13 @@ export const sh39 = (c: Ctx): SceneOut => {
   const lifting = liftP < 1;
   const tag = ramp(t, tTag - 1.9, c.E(367, 2) + 0.2, (x) => x);
   const painting = t > tTag - 2.2 && t < c.E(367, 2) + 0.4;
+  const liftEnd = tHang + 3.6;
+  const jw = walkKeys(t, [
+    [0, 790],
+    [Math.max(liftEnd + 0.4, tTag - 4.2), 790],
+    [Math.max(liftEnd + 2.0, tTag - 2.6), 900],
+    [99, 900],
+  ]);
   return {
     bg: 'bazaar',
     pal: PAL.ending,
@@ -1234,13 +1241,15 @@ export const sh39 = (c: Ctx): SceneOut => {
       live(
         {
           id: 'J',
-          x: 970,
+          x: jw.x,
+          walk: jw.walk,
+          walkBlend: jw.walkBlend,
           flip: false,
           expr: 'smile',
-          ...(painting ? L('J', 970, [1100, 270]) : L('J', 970, [1100, boardY])),
+          ...(jw.moving ? { look: 0.4, lookY: -0.1 } : painting ? L('J', jw.x, [1100, 270]) : L('J', jw.x, [1100, boardY])),
           tilt: -6,
-          hf: lifting ? [960 + 18, boardY + 60] : painting ? strokeHand(t, [1100 - 40 + tag * 80, 282], 40, 1.4) : null,
-          hr: lifting ? [940, boardY + 20] : null,
+          hf: lifting ? [912, boardY + 48] : painting ? strokeHand(t, [1100 - 40 + tag * 80, 282], 40, 1.4) : null,
+          hr: lifting ? [902, boardY + 12] : null,
           brush: !lifting,
           brushPaint: '#e8f2f5',
           z: 'front',
@@ -1251,13 +1260,13 @@ export const sh39 = (c: Ctx): SceneOut => {
       live(
         {
           id: 'N',
-          x: 1250,
+          x: 1410,
           flip: true,
           expr: 'smile',
-          ...(painting ? L('N', 1250, [1100 - 40 + tag * 80, 282]) : L('N', 1250, [1100, boardY])),
+          ...(painting ? L('N', 1410, [1100 - 40 + tag * 80, 282]) : L('N', 1410, [1100, boardY])),
           tilt: -6 + nod(t, c.E(367, 2) + 0.3, 5),
-          hf: lifting ? [1225, boardY + 60] : null,
-          hr: lifting ? [1260, boardY + 20] : null,
+          hf: lifting ? [1288, boardY + 48] : null,
+          hr: lifting ? [1298, boardY + 12] : null,
           z: 'front',
         },
         t,

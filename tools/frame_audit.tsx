@@ -69,8 +69,11 @@ for (let i = 0; i < SCENE_COUNT; i++) {
         const BH = 125 * s * z; // torso + arms + loose clothing
         const [Xb, Yb] = scr(a.x, y - 380 * s);
         const headOutSide = X + R <= 0 || X - R >= 1920;
-        const strip = Xb < 960 ? Xb + BH : 1920 - (Xb - BH);
-        mark(key + 'bs', a.walk == null && headOutSide && Yb > 0 && Yb < 1080 && strip > 6 && strip < BH * 1.2, i, 'bodystrip', a.id, t, `px ${strip.toFixed(0)}`);
+        const hs = [a.hf, a.hr].filter((h): h is [number, number] => !!h).map((h) => scr(h[0], h[1])[0]);
+        const L = Math.min(Xb - BH, ...hs.map((v) => v - 24 * z));
+        const Rr = Math.max(Xb + BH, ...hs.map((v) => v + 24 * z));
+        const strip = Xb < 960 ? Rr : 1920 - L;
+        mark(key + 'bs', a.walk == null && headOutSide && Yb > 0 && Yb < 1080 && strip > 6 && strip < Math.max(BH * 1.2, (Rr - L) * 0.6), i, 'bodystrip', a.id, t, `px ${strip.toFixed(0)}`);
       }
       // top cut with eyes in frame
       const eyesY = scr(a.x, headTop + 125 * s)[1];

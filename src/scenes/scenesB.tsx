@@ -505,6 +505,14 @@ export const sh19 = (c: Ctx): SceneOut => {
           ]),
           lean: 5 + sigh(t, tSilent + 0.2, 4, 2.2),
           tilt: 5 + 3 * ramp(t, tTeach, tTeach + 2),
+          // “বইয়ের দোকান মনে হয় না?” — palm-up questioning hand at waist height, clear of the boy's face
+          hf: arm(t, restHand('J', 1480, true), [
+            [0, null],
+            [1.5, null],
+            [2.1, [1392, 636]],
+            [3.9, [1388, 630]],
+            [4.5, null],
+          ]),
           hr: arm(t, restHand('J', 1480, true, true), [
             [0, null],
             [tTeach - 0.2, null],
@@ -673,7 +681,7 @@ export const sh21 = (c: Ctx): SceneOut => {
       [tT2 - 0.3, [990, 440, 2.05], [995, 436, 2.15]],
       [tT4, [1270, 440, 2.3], [1275, 444, 2.45]],
       [tOut, [1150, 480, 1.35], [1230, 480, 1.4]],
-      [tSee, [625, 480, 1.3], [520, 470, 1.6]],
+      [tSee, [660, 480, 1.46], [520, 470, 1.62]],
     ]),
     bgFront: (
       <>

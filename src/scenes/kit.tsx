@@ -140,3 +140,13 @@ export const gestureAt = (x: number, dir: 1 | -1, t: number, hgt = 540): V2 => [
   x + dir * 115 + sway(t, 7, 1.4),
   hgt + sway(t, 12, 0.95),
 ];
+
+/** camera cut list anchored on absolute shot-relative times: [[startTime, from, to?], ...] (first start should be 0) */
+export function cutCam(c: Ctx, cuts: [number, Cam, Cam?][]): Cam {
+  const shots: Shot[] = cuts.map(([t0, a, b], i) => ({
+    d: i === cuts.length - 1 ? 999 : Math.max(0.2, cuts[i + 1][0] - t0),
+    a,
+    b,
+  }));
+  return c.cam(shots);
+}

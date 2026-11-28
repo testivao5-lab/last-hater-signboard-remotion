@@ -11,6 +11,8 @@ const LINE_EMOTION: Record<number, Partial<Record<string, Expr>>> = {
 
   // Scene 2: Tania's commission
   67: { T: 'soft' },     // “চাচা, বোর্ডটা এমন কইরা বানাইয়েন, দূর থেইকাই যেন মানুষ পড়তে পারে।”
+  68: { J: 'smile' },    // “পারব না মানে? কী নাম লিখতে হইব?”
+  70: { T: 'soft' },     // “দোকানের নাম পাতাঘর...”
   71: { J: 'smile' },    // “তুমি চিন্তা কইরো না মা। এই হাটে আমার লেখার নামডাক আছে।”
 
   // Scene 3: Nabil's layout suggestion

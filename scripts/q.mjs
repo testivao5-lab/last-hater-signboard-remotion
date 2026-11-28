@@ -32,4 +32,6 @@ try {
   }
 } finally {
   await browser.close({ silent: true });
+  // bundles land in RAM-backed /tmp — always remove them
+  fs.rmSync(serveUrl, { recursive: true, force: true });
 }

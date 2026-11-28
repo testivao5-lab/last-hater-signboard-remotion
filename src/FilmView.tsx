@@ -69,7 +69,10 @@ export const SingleScenePass: React.FC<{
   const out: SceneOut = SCENES[i](c);
 
   const actors: ActorSpec[] = out.actors.map((a) => {
-    const sm = smoothEmotion(a.id, g, a.expr ?? 'neutral');
+    const base = a.expr ?? 'neutral';
+    const sm = smoothEmotion(a.id, g, base);
+    // no dialogue-hit active → keep the scene's own (possibly blended) expression
+    if (sm.exprK === 0 && sm.expr === base) return a;
     return { ...a, expr: sm.expr, expr2: sm.expr2, exprK: sm.exprK };
   });
 

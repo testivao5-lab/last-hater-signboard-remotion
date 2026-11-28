@@ -30,7 +30,7 @@ const EXPR: Record<Expr, EP> = {
 };
 
 // J = Jalal Chacha (58), N = Nabil, T = Tania, P = Passerby, K1/K2 = Children, W = Woman Customer, V = Bazaar Vendor/Rickshaw Puller
-export type CharId = 'J' | 'N' | 'T' | 'P' | 'K1' | 'K2' | 'W' | 'V';
+export type CharId = 'J' | 'N' | 'T' | 'P' | 'K1' | 'K2' | 'W' | 'V' | 'R' | 'X1' | 'X2' | 'X3';
 
 export interface CharDef {
   nameBn: string;
@@ -208,6 +208,82 @@ export const CHARS: Record<CharId, CharDef> = {
     iris: '#2c1a10',
     belt: '#3d2b1f',
   },
+  R: {
+    nameBn: 'রিকশাচালক',
+    roleBn: 'রিকশাচালক (দৃশ্য ০৯)',
+    skin: '#9c6643',
+    skinShade: '#7f5032',
+    hair: '#1d1714',
+    hairStyle: 'short',
+    shirt: '#c9c2a8',
+    pants: '#3e4f5c',
+    lungi: true,
+    lungiCheck: '#26323b',
+    gamcha: '#2f6d55',
+    shoes: '#2f241b',
+    sleeve: 'rolled',
+    build: 0.9,
+    height: 0.96,
+    stubble: true,
+    iris: '#2c1a10',
+    belt: '#26323b',
+  },
+  X1: {
+    nameBn: 'গ্রামবাসী ১',
+    roleBn: 'পটভূমির পথচারী',
+    skin: '#ad7550',
+    skinShade: '#915e3d',
+    hair: '#2a221d',
+    hairStyle: 'short',
+    shirt: '#4f6f8f',
+    pants: '#d8d2c2',
+    lungi: true,
+    lungiCheck: '#9a9384',
+    shoes: '#3a2b20',
+    sleeve: 'long',
+    build: 0.95,
+    height: 0.98,
+    iris: '#2e1c10',
+    belt: '#3b2d20',
+  },
+  X2: {
+    nameBn: 'গ্রামবাসী ২',
+    roleBn: 'পটভূমির পথচারী',
+    skin: '#b47b55',
+    skinShade: '#986343',
+    hair: '#231c18',
+    hairStyle: 'saree',
+    shirt: '#8a2f2a',
+    pants: '#7a2a26',
+    saree: '#a8423a',
+    border: '#e0b44a',
+    shoes: '#38291f',
+    sleeve: 'rolled',
+    build: 0.92,
+    height: 0.92,
+    iris: '#2c1a10',
+    belt: '#2a1d16',
+  },
+  X3: {
+    nameBn: 'গ্রামবাসী ৩',
+    roleBn: 'পটভূমির বৃদ্ধ',
+    skin: '#a9724d',
+    skinShade: '#8d5c3b',
+    hair: '#9a9590',
+    hairStyle: 'short',
+    shirt: '#e6e0d0',
+    pants: '#6b5a48',
+    lungi: true,
+    lungiCheck: '#4a3d30',
+    shoes: '#3a2b20',
+    sleeve: 'long',
+    build: 0.9,
+    height: 0.95,
+    mustache: true,
+    grey: true,
+    iris: '#2e1c10',
+    belt: '#3b2d20',
+  },
 };
 
 export interface ActorSpec {
@@ -264,7 +340,7 @@ function armIK(sx: number, sy: number, tx: number, ty: number, bend: 1 | -1) {
   const d = Math.hypot(tx - sx, ty - sy);
   if (Math.abs(tx - sx) < 75 && ty > sy + 80) {
     const L1 = UP * 0.95;
-    const L2 = Math.max(d * 0.62, L1 - d + 6, 50);
+    const L2 = Math.max(d - L1 + 8, 50);
     const r = ik(sx, sy, tx, ty, L1, L2, bend);
     return { ...r, k: L2 / LO };
   }
@@ -595,8 +671,9 @@ const Leg: React.FC<{
   rot: number;
   front: boolean;
   bareAnkle?: string;
-}> = ({ hx0, hy0, tx, ty, w, pants, shoes, dir, rot, front, bareAnkle }) => {
-  const { ex, ey, hx, hy } = ik(hx0, hy0, tx, ty, LEG1, LEG2, dir);
+  kneeDir?: 1 | -1;
+}> = ({ hx0, hy0, tx, ty, w, pants, shoes, dir, rot, front, bareAnkle, kneeDir }) => {
+  const { ex, ey, hx, hy } = ik(hx0, hy0, tx, ty, LEG1, LEG2, kneeDir ?? dir);
   const c = front ? pants : shade(pants, 0.22);
   const dk = shade(c, 0.28);
   const up = [hx0, hy0, ex, ey];
@@ -943,12 +1020,12 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
   const swing = walking ? Math.sin(p) : 0;
   const talkingGesture = !walking && lift > 0.02;
   let idleF: V2 = [
-    ws + 4 + sway(t, 2.5, 3.1, seed) + handDrag,
-    -238 + sway(t, 2, 2.7, seed) - brLag * 2.6,
+    ws + 12 + sway(t, 2.5, 3.1, seed) + handDrag,
+    -225 + sway(t, 2, 2.7, seed) - brLag * 2.6,
   ];
   let idleR: V2 = [
-    -(ws + 4) + sway(t, 2.5, 3.3, seed + 1) + handDrag,
-    -238 + sway(t, 2, 2.9, seed + 2) - brLag * 2.6,
+    -(ws + 12) + sway(t, 2.5, 3.3, seed + 1) + handDrag,
+    -225 + sway(t, 2, 2.9, seed + 2) - brLag * 2.6,
   ];
   if (talkingGesture) {
     const arm = (sd: 1 | -1, amt: number, bt: number): V2 => {
@@ -964,8 +1041,8 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
     idleR = arm(-1, lift * lift * 0.55, beat2);
   }
   if (walking) {
-    const wf: V2 = [ws + 6 - swing * 52, -258 + Math.abs(Math.cos(p)) * -10];
-    const wr: V2 = [-(ws + 6) + swing * 52 * 0.9, -258 + Math.abs(Math.cos(p)) * -10];
+    const wf: V2 = [ws + 14 - swing * 52, -240 + Math.abs(swing) * -14];
+    const wr: V2 = [-(ws + 14) + swing * 52 * 0.9, -240 + Math.abs(swing) * -14];
     idleF = [lerp(idleF[0], wf[0], wb), lerp(idleF[1], wf[1], wb)];
     idleR = [lerp(idleR[0], wr[0], wb), lerp(idleR[1], wr[1], wb)];
   }
@@ -985,12 +1062,17 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
 
   const stride = 56;
   const phF = Math.sin(p);
-  const lf: V2 = [lerp(26, 18 + stride * phF * 0.9, wb), lerp(0, -34 * Math.max(0, Math.cos(p)), wb)];
-  const rf: V2 = [lerp(-26, -18 - stride * phF * 0.9, wb), lerp(0, -34 * Math.max(0, -Math.cos(p)), wb)];
+  const drop = sit / s; // seated: upper body lowered by `sit` world px, feet stay planted
+  const seat = clamp(drop / 110);
+  const lf0: V2 = [lerp(26, 18 + stride * phF * 0.9, wb), lerp(0, -34 * Math.max(0, Math.cos(p)), wb)];
+  const rf0: V2 = [lerp(-26, -18 - stride * phF * 0.9, wb), lerp(0, -34 * Math.max(0, -Math.cos(p)), wb)];
+  const lf: V2 = [lerp(lf0[0], 34 + 92 * seat, seat), lerp(lf0[1], 0, seat)];
+  const rf: V2 = [lerp(rf0[0], -10 + 80 * seat, seat), lerp(rf0[1], 0, seat)];
+  const hipDrop = drop;
   const bob = lerp(breath * 0.15, -7 * Math.abs(Math.sin(p)), wb);
   const footRot = (ph: number, c: number) => wb * (c > 0 ? -9 * c : 16 * Math.max(0, -ph));
   const dirF: 1 | -1 = 1;
-  const dirR: 1 | -1 = wb > 0.35 ? 1 : -1;
+  const dirR: 1 | -1 = wb > 0.35 || seat > 0.3 ? 1 : -1;
   const hipSway = Math.sin(p) * 3 * wb;
   const opacity = a.op ?? 1;
   const torsoPath = d.salwar
@@ -1204,31 +1286,62 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
     <g>
       <Leg
         hx0={-22 + hipX}
-        hy0={-276 + SLACK}
+        hy0={-276 + SLACK + hipDrop}
         tx={rf[0]}
         ty={rf[1] - ANKLE}
         w={legW * 0.85}
         pants={d.pants}
         shoes={d.shoes}
         dir={dirR}
+        kneeDir={seat > 0.3 ? -1 : undefined}
         rot={footRot(-phF, -Math.cos(p))}
         front={false}
         bareAnkle={d.skin}
       />
       <Leg
         hx0={22 + hipX}
-        hy0={-276 + SLACK}
+        hy0={-276 + SLACK + hipDrop}
         tx={lf[0]}
         ty={lf[1] - ANKLE}
         w={legW * 0.85}
         pants={d.pants}
         shoes={d.shoes}
         dir={dirF}
+        kneeDir={seat > 0.3 ? -1 : undefined}
         rot={footRot(phF, Math.cos(p))}
         front
         bareAnkle={d.skin}
       />
-      {/* Lungi wrap skirt down to lower calf */}
+      {/* Lungi wrap skirt down to lower calf (seated: drapes over the thighs to below the knee) */}
+      {seat > 0.3 ? (
+        <g>
+          {(() => {
+            const k = ik(22 + hipX, -276 + SLACK + hipDrop, lf[0], lf[1] - ANKLE, LEG1, LEG2, -1);
+            const w0 = -284 + hipDrop;
+            return (
+              <>
+                <path
+                  d={`M ${-ww - 2 + hipX} ${w0} L ${ww + 2 + hipX} ${w0} C ${ww + 30} ${w0 + 10} ${k.ex + 30} ${k.ey - 34} ${k.ex + 34} ${k.ey + 6} L ${k.ex + 26} ${k.ey + 78} L ${k.ex - 56} ${k.ey + 84} C ${-30} ${k.ey + 60} ${-ww - 6} ${w0 + 80} ${-ww - 2 + hipX} ${w0} Z`}
+                  fill={d.pants}
+                  stroke={OUT}
+                  strokeWidth={3.5}
+                />
+                <g stroke={d.lungiCheck ?? '#183024'} strokeWidth={3} opacity={0.5}>
+                  <line x1={-ww + 4} y1={w0 + 40} x2={k.ex + 20} y2={k.ey - 6} />
+                  <line x1={-ww} y1={w0 + 80} x2={k.ex + 24} y2={k.ey + 34} />
+                  <line x1={0} y1={w0 + 4} x2={k.ex - 20} y2={k.ey + 80} />
+                </g>
+                <path
+                  d={`M ${-ww + hipX} ${w0 - 4} Q 0 ${w0 + 10} ${ww + hipX} ${w0 - 4} L ${ww + hipX} ${w0 + 16} Q 0 ${w0 + 28} ${-ww + hipX} ${w0 + 16} Z`}
+                  fill={lite(d.pants, 0.1)}
+                  stroke={OUT}
+                  strokeWidth={3}
+                />
+              </>
+            );
+          })()}
+        </g>
+      ) : (
       <g>
         <path
           d={`M ${-ww - 2 + hipX} -284 C ${-ww - 10} -180 ${-66 + Math.sin(p) * 18 * wb} -95 ${-64 + Math.sin(p) * 22 * wb} -48 L ${66 - Math.sin(p) * 22 * wb} -48 C ${68 - Math.sin(p) * 18 * wb} -95 ${ww + 10} -180 ${ww + 2 + hipX} -284 Z`}
@@ -1255,40 +1368,43 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
           strokeWidth={3}
         />
       </g>
+      )}
     </g>
   ) : (
     <g>
       <Leg
         hx0={-22 + hipX}
-        hy0={-276 + SLACK + Math.max(0, wsh) * 0.8}
+        hy0={-276 + SLACK + hipDrop + Math.max(0, wsh) * 0.8}
         tx={rf[0]}
         ty={rf[1] - ANKLE}
         w={legW}
         pants={d.pants}
         shoes={d.shoes}
         dir={dirR}
+        kneeDir={seat > 0.3 ? -1 : undefined}
         rot={footRot(-phF, -Math.cos(p))}
         front={false}
       />
       <Leg
         hx0={22 + hipX}
-        hy0={-276 + SLACK + Math.max(0, -wsh) * 0.8}
+        hy0={-276 + SLACK + hipDrop + Math.max(0, -wsh) * 0.8}
         tx={lf[0]}
         ty={lf[1] - ANKLE}
         w={legW}
         pants={d.pants}
         shoes={d.shoes}
         dir={dirF}
+        kneeDir={seat > 0.3 ? -1 : undefined}
         rot={footRot(phF, Math.cos(p))}
         front
       />
-      <rect x={-ww + 2 + hipX} y={-300 + SLACK} width={(ww - 2) * 2} height={46} rx={14} fill={d.pants} stroke={OUT} strokeWidth={3.5} />
+      <rect x={-ww + 2 + hipX} y={-300 + SLACK + hipDrop} width={(ww - 2) * 2} height={46} rx={14} fill={d.pants} stroke={OUT} strokeWidth={3.5} />
     </g>
   );
 
   const lightDir = a.light ?? -1;
   const shadow = (
-    <g transform={`translate(0 ${-sit})`}>
+    <g>
       <defs>
         <radialGradient id={`sh-${uid}`}>
           <stop offset="0" stopColor="#0a0705" stopOpacity={0.58} />
@@ -1304,13 +1420,13 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
   );
 
   return (
-    <g transform={`translate(${a.x} ${y + sit}) scale(${flip * s} ${s})`} opacity={opacity}>
+    <g transform={`translate(${a.x} ${y}) scale(${flip * s} ${s})`} opacity={opacity}>
       {part !== 'arms' && defs}
       <g transform={`translate(0 ${bob})`}>
         {part !== 'arms' && shadow}
         {part !== 'arms' && <g transform={`translate(${hipSway} 0)`}>{legs}</g>}
         <g
-          transform={`translate(0 ${SLACK}) translate(0 ${HIP_Y}) scale(${sxsc} ${sysc}) translate(0 ${-HIP_Y}) rotate(${lean} 0 ${HIP_Y})`}
+          transform={`translate(0 ${SLACK + hipDrop}) translate(0 ${HIP_Y}) scale(${sxsc} ${sysc}) translate(0 ${-HIP_Y}) rotate(${lean} 0 ${HIP_Y})`}
         >
           <g transform={`translate(${weight} 0)`}>
             {part === 'arms' ? (

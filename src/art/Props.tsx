@@ -257,9 +257,17 @@ export const SignboardV2: React.FC<{
         </g>
       )}
 
-      {/* SH38–SH40 Dual Signatures in the bottom corners */}
+      {/* SH38–SH40 Dual Signatures in the bottom corners — revealed stroke-by-stroke (0..0.5 Jalal, 0.5..1 Nabil) */}
       {signatures > 0 && (
-        <g opacity={clamp(signatures * 1.6, 0, 1)}>
+        <g>
+          <defs>
+            <clipPath id={`sigJ-${Math.round(x)}-${Math.round(y)}`}>
+              <rect x={-w / 2 + 20} y={h / 2 - 36} width={clamp(signatures / 0.5, 0, 1) * 96} height={26} />
+            </clipPath>
+            <clipPath id={`sigN-${Math.round(x)}-${Math.round(y)}`}>
+              <rect x={w / 2 - 20 - 100} y={h / 2 - 36} width={clamp((signatures - 0.5) / 0.5, 0, 1) * 100} height={26} />
+            </clipPath>
+          </defs>
           <text
             x={-w / 2 + 24}
             y={h / 2 - 18}
@@ -268,10 +276,11 @@ export const SignboardV2: React.FC<{
             fontSize={12.5}
             fontWeight={700}
             fill="#d9e8c5"
+            clipPath={`url(#sigJ-${Math.round(x)}-${Math.round(y)})`}
           >
             অক্ষর: জলাল
           </text>
-          {signatures > 0.45 && (
+          {signatures > 0.5 && (
             <text
               x={w / 2 - 24}
               y={h / 2 - 18}
@@ -280,7 +289,7 @@ export const SignboardV2: React.FC<{
               fontSize={12.5}
               fontWeight={700}
               fill="#d9e8c5"
-              opacity={clamp((signatures - 0.45) * 2, 0, 1)}
+              clipPath={`url(#sigN-${Math.round(x)}-${Math.round(y)})`}
             >
               নকশা: নাবিল
             </text>
@@ -297,9 +306,11 @@ export const JalalShopBoard: React.FC<{
   y: number;
   s?: number;
   upgraded?: boolean;
-}> = ({ x, y, s = 1, upgraded = false }) => {
+  tagline?: number; // 0..1 reveal of the hand-lettered sub-line (SH39)
+}> = ({ x, y, s = 1, upgraded = false, tagline = 1 }) => {
   const w = 360;
   const h = 132;
+  const tagId = `tag-${Math.round(x)}-${Math.round(y * 10)}`;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x={-w / 2 + 5} y={-h / 2 + 6} width={w} height={h} rx={6} fill="#000" opacity={0.25} />
@@ -338,8 +349,14 @@ export const JalalShopBoard: React.FC<{
       >
         জলাল আর্ট
       </text>
-      {upgraded && (
+      {upgraded && tagline > 0 && (
+        <clipPath id={tagId}>
+          <rect x={-150} y={10} width={300 * clamp(tagline, 0, 1)} height={34} />
+        </clipPath>
+      )}
+      {upgraded && tagline > 0 && (
         <text
+          clipPath={`url(#${tagId})`}
           x={0}
           y={34}
           textAnchor="middle"

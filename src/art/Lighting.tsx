@@ -111,32 +111,140 @@ export const Texture: React.FC = () => (
   </g>
 );
 
-export const LightLayer: React.FC<{ id: number; t: number; rig: LightRig; hazeOp?: number }> = ({
-  id,
-  t,
-  rig,
-  hazeOp = 0.04,
-}) => {
-  const { sx, sy, angle, key } = rig;
-  const a0 = (angle * Math.PI) / 180;
+/** Where the key light physically comes from, in WORLD coordinates (moves with the camera). */
+export type Emitter =
+  | { kind: 'aperture'; x0: number; y0: number; x1: number; y1: number; ang: number; len: number } // doorway: light enters through it
+  | { kind: 'sun'; x: number; y: number; ang: number } // off-frame sun (outdoors)
+  | { kind: 'window'; x0: number; y0: number; x1: number; y1: number; poolX: number; poolY: number; poolRx: number }; // lit window at night
+
+export function emitterFor(rig: LightRig): Emitter {
+  switch (rig.kind) {
+    case 'workshop':
+      return { kind: 'aperture', x0: 100, y0: 140, x1: 450, y1: 742, ang: 24, len: 980 };
+    case 'bookshop':
+      return { kind: 'aperture', x0: 114, y0: 140, x1: 446, y1: 732, ang: 24, len: 940 };
+    case 'night':
+      return { kind: 'window', x0: 1465, y0: 365, x1: 1575, y1: 490, poolX: 1520, poolY: 700, poolRx: 190 };
+    default:
+      return { kind: 'sun', x: -260, y: -420, ang: rig.angle };
+  }
+}
+
+/** Light shafts / glow drawn inside the camera transform so the source never drifts with framing. */
+export const WorldLight: React.FC<{ id: number; t: number; rig: LightRig }> = ({ id, t, rig }) => {
+  const e = emitterFor(rig);
+  const key = rig.key;
+  const flick = (k: number) => 0.88 + 0.12 * Math.sin(t * (0.45 + k * 0.15) + k * 2.1);
+  if (e.kind === 'aperture') {
+    const a = (e.ang * Math.PI) / 180;
+    const vx = Math.cos(a) * e.len;
+    const vy = Math.sin(a) * e.len;
+    // hull of the doorway rectangle swept along the light direction
+    const pts = [
+      [e.x0, e.y0],
+      [e.x1, e.y0],
+      [e.x1 + vx, e.y0 + vy],
+      [e.x1 + vx, e.y1 + vy],
+      [e.x0 + vx, e.y1 + vy],
+      [e.x0, e.y1],
+    ]
+      .map((p) => p.join(','))
+      .join(' ');
+    // floor patch: the doorway projected onto the floor plane in front of it
+    const fy = e.y1 + 4;
+    const patch = `${e.x0 + 30},${fy} ${e.x1},${fy} ${e.x1 + 420},${fy + 150} ${e.x0 + 300},${fy + 150}`;
+    return (
+      <g style={{ mixBlendMode: 'screen' }} pointerEvents="none">
+        <defs>
+          <linearGradient id={`shaft${id}`} gradientUnits="userSpaceOnUse" x1={(e.x0 + e.x1) / 2} y1={(e.y0 + e.y1) / 2} x2={(e.x0 + e.x1) / 2 + vx} y2={(e.y0 + e.y1) / 2 + vy}>
+            <stop offset="0" stopColor={key} stopOpacity={0.55} />
+            <stop offset="0.5" stopColor={key} stopOpacity={0.16} />
+            <stop offset="1" stopColor={key} stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id={`patch${id}`} gradientUnits="userSpaceOnUse" x1={e.x0} y1={fy} x2={e.x1 + 300} y2={fy + 150}>
+            <stop offset="0" stopColor={key} stopOpacity={0.5} />
+            <stop offset="1" stopColor={key} stopOpacity={0} />
+          </linearGradient>
+          <radialGradient id={`glow${id}`}>
+            <stop offset="0" stopColor={key} stopOpacity={0.5} />
+            <stop offset="1" stopColor={key} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <polygon points={pts} fill={`url(#shaft${id})`} opacity={0.2 * flick(1) * rig.strength} />
+        <polygon points={patch} fill={`url(#patch${id})`} opacity={0.35 * rig.strength} />
+        <ellipse cx={(e.x0 + e.x1) / 2} cy={(e.y0 + e.y1) / 2} rx={(e.x1 - e.x0) * 0.9} ry={(e.y1 - e.y0) * 0.62} fill={`url(#glow${id})`} opacity={0.35 * rig.strength} />
+      </g>
+    );
+  }
+  if (e.kind === 'window') {
+    const cx = (e.x0 + e.x1) / 2;
+    const beam = `${e.x0 + 6},${e.y1} ${e.x1 - 6},${e.y1} ${e.poolX + e.poolRx * 0.85},${e.poolY} ${e.poolX - e.poolRx * 0.85},${e.poolY}`;
+    return (
+      <g style={{ mixBlendMode: 'screen' }} pointerEvents="none">
+        <defs>
+          <linearGradient id={`wbeam${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={key} stopOpacity={0.4} />
+            <stop offset="1" stopColor={key} stopOpacity={0.04} />
+          </linearGradient>
+          <radialGradient id={`wpool${id}`}>
+            <stop offset="0" stopColor={key} stopOpacity={0.55} />
+            <stop offset="1" stopColor={key} stopOpacity={0} />
+          </radialGradient>
+          <radialGradient id={`wglow${id}`}>
+            <stop offset="0" stopColor="#fff2cf" stopOpacity={0.6} />
+            <stop offset="0.3" stopColor={key} stopOpacity={0.3} />
+            <stop offset="1" stopColor={key} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <polygon points={beam} fill={`url(#wbeam${id})`} opacity={0.32 * flick(2)} />
+        <ellipse cx={e.poolX} cy={e.poolY} rx={e.poolRx} ry={e.poolRx * 0.12} fill={`url(#wpool${id})`} opacity={0.75} />
+        <ellipse cx={cx} cy={(e.y0 + e.y1) / 2} rx={170} ry={150} fill={`url(#wglow${id})`} opacity={0.55 * flick(3)} />
+      </g>
+    );
+  }
+  // sun: soft crepuscular rays from a fixed off-frame sun position (top-left, behind the tree)
+  const a0 = (e.ang * Math.PI) / 180;
   const beams = [
-    { off: -22, w: 140, o: 0.14 },
-    { off: -8, w: 95, o: 0.18 },
-    { off: 5, w: 180, o: 0.12 },
-    { off: 18, w: 85, o: 0.15 },
+    { off: -9, w: 120, o: 0.14 },
+    { off: -3, w: 80, o: 0.18 },
+    { off: 4, w: 150, o: 0.12 },
+    { off: 10, w: 75, o: 0.14 },
   ];
-  const len = 1700;
-  const flick = (k: number) => 0.85 + 0.15 * Math.sin(t * (0.45 + k * 0.15) + k * 2.1);
-  const beamPoly = (b: { off: number; w: number }) => {
+  const len = 2600;
+  const poly = (b: { off: number; w: number }) => {
     const ang = a0 + (b.off * Math.PI) / 180;
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
     const nx = -dy;
     const ny = dx;
-    const w0 = b.w * 0.15;
-    const w1 = b.w * 2.1;
-    return `${sx + nx * w0},${sy + ny * w0} ${sx + dx * len + nx * w1},${sy + dy * len + ny * w1} ${sx + dx * len - nx * w1},${sy + dy * len - ny * w1} ${sx - nx * w0},${sy - ny * w0}`;
+    const w0 = b.w * 0.2;
+    const w1 = b.w * 2.4;
+    return `${e.x + nx * w0},${e.y + ny * w0} ${e.x + dx * len + nx * w1},${e.y + dy * len + ny * w1} ${e.x + dx * len - nx * w1},${e.y + dy * len - ny * w1} ${e.x - nx * w0},${e.y - ny * w0}`;
   };
+  return (
+    <g style={{ mixBlendMode: 'screen' }} pointerEvents="none">
+      <defs>
+        <linearGradient id={`sun${id}`} gradientUnits="userSpaceOnUse" x1={e.x} y1={e.y} x2={e.x + Math.cos(a0) * len} y2={e.y + Math.sin(a0) * len}>
+          <stop offset="0" stopColor={key} stopOpacity={0.8} />
+          <stop offset="0.35" stopColor={key} stopOpacity={0.3} />
+          <stop offset="0.8" stopColor={key} stopOpacity={0} />
+        </linearGradient>
+        <radialGradient id={`sung${id}`}>
+          <stop offset="0" stopColor="#fff" stopOpacity={0.8} />
+          <stop offset="0.25" stopColor={key} stopOpacity={0.45} />
+          <stop offset="1" stopColor={key} stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      {beams.map((b, i) => (
+        <polygon key={i} points={poly(b)} fill={`url(#sun${id})`} opacity={b.o * 0.5 * flick(i) * rig.strength} />
+      ))}
+      <circle cx={e.x} cy={e.y} r={900} fill={`url(#sung${id})`} opacity={0.22 * rig.strength} />
+    </g>
+  );
+};
+
+/** screen-space atmosphere: haze band + floating dust (no directional beams here) */
+export const LightLayer: React.FC<{ id: number; t: number; rig: LightRig; hazeOp?: number }> = ({ id, t, rig, hazeOp = 0.04 }) => {
   const dust = Array.from({ length: 28 }).map((_, i) => {
     const layer = i % 3;
     const sp = 2.5 + layer * 4;
@@ -146,42 +254,18 @@ export const LightLayer: React.FC<{ id: number; t: number; rig: LightRig; hazeOp
     const y = (y0 - t * (1.5 + layer * 2) + Math.sin(t * 0.5 + i * 1.7) * 12 + HEIGHT * 400) % HEIGHT;
     return { x, y, r: 1.2 + layer * 1.1, o: 0.08 + (layer === 1 ? 0.12 : 0.06) };
   });
-
   return (
     <g style={{ mixBlendMode: 'screen' }} pointerEvents="none">
       <defs>
-        <linearGradient
-          id={`beam${id}`}
-          gradientUnits="userSpaceOnUse"
-          x1={sx}
-          y1={sy}
-          x2={sx + Math.cos(a0) * len}
-          y2={sy + Math.sin(a0) * len}
-        >
-          <stop offset="0" stopColor={key} stopOpacity={0.85} />
-          <stop offset="0.45" stopColor={key} stopOpacity={0.3} />
-          <stop offset="1" stopColor={key} stopOpacity={0} />
-        </linearGradient>
-        <radialGradient id={`src${id}`}>
-          <stop offset="0" stopColor="#fff" stopOpacity={0.85} />
-          <stop offset="0.2" stopColor={key} stopOpacity={0.5} />
-          <stop offset="1" stopColor={key} stopOpacity={0} />
-        </radialGradient>
         <linearGradient id={`haze${id}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0.2" stopColor="#e8efe8" stopOpacity={0} />
           <stop offset="0.62" stopColor="#e8efe8" stopOpacity={hazeOp} />
           <stop offset="0.95" stopColor="#e8efe8" stopOpacity={0} />
         </linearGradient>
       </defs>
-      <g>
-        {beams.map((b, i) => (
-          <polygon key={i} points={beamPoly(b)} fill={`url(#beam${id})`} opacity={b.o * 0.55 * flick(i) * rig.strength} />
-        ))}
-      </g>
-      <circle cx={sx} cy={sy} r={440} fill={`url(#src${id})`} opacity={0.2 * flick(4) * rig.strength} />
       {hazeOp > 0.05 && <rect width={WIDTH} height={HEIGHT} fill={`url(#haze${id})`} />}
       {dust.map((d, i) => (
-        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={rig.kind === 'night' ? '#ffe999' : '#fff4d8'} opacity={clamp(d.o, 0, 0.6)} />
+        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={rig.kind === 'night' ? '#ffe999' : '#fff4d8'} opacity={clamp(d.o, 0, 0.6) * 0.8} />
       ))}
     </g>
   );

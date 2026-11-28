@@ -1,13 +1,64 @@
 // SH01–SH14 — every beat anchored to narration cues via c.T(line,k) / c.E(line,k)
-import { PAL } from '../art/palette';
-import type { Expr } from '../art/Person';
-import { SignboardV1, JalalShopBoard, LayoutPaperSheet, PaintPotsAndTools, TeaGlass, DigitalFlexBanner } from '../art/Props';
-import { clamp, lerp, sway, V2 } from '../lib/anim';
-import { arm, restHand, ex, lookAt, lookSwitch, live, nod, nods, pick, pointTo, ramp, shake, sigh, strokeHand, take, walkKeys, wipeHand, laugh, murmur, win } from '../lib/act';
-import { Ctx, SceneOut, SIGN_MOUNT_POS, WORKTABLE_Y, jalalPaint, cutCam } from './kit';
-import { BazaarLife, DoorwayLife, Passer, MiniBoard, popIn, JuteBag, KettleSteam } from './common';
+import { PAL } from "../art/palette";
+import type { Expr } from "../art/Person";
+import {
+  SignboardV1,
+  JalalShopBoard,
+  LayoutPaperSheet,
+  PaintPotsAndTools,
+  TeaGlass,
+  DigitalFlexBanner,
+} from "../art/Props";
+import { clamp, lerp, sway, V2 } from "../lib/anim";
+import {
+  arm,
+  restHand,
+  ex,
+  lookAt,
+  lookSwitch,
+  live,
+  nod,
+  nods,
+  pick,
+  pointTo,
+  ramp,
+  shake,
+  sigh,
+  strokeHand,
+  take,
+  walkKeys,
+  wipeHand,
+  laugh,
+  murmur,
+  win,
+} from "../lib/act";
+import {
+  Ctx,
+  SceneOut,
+  SIGN_MOUNT_POS,
+  WORKTABLE_Y,
+  jalalPaint,
+  cutCam,
+  pz,
+  FACADE_Y,
+  ladderPose,
+  sg,
+  mountX,
+  SHOP,
+} from "./kit";
+import {
+  BazaarLife,
+  DoorwayLife,
+  Passer,
+  MiniBoard,
+  popIn,
+  JuteBag,
+  KettleSteam,
+  shopLadder,
+  DOOR_Y1,
+  DOOR_Y2,
+} from "./common";
 
-const SIGN: V2 = [1100, 245];
 const L = lookAt;
 const WT = WORKTABLE_Y;
 
@@ -32,74 +83,122 @@ export const sh01 = (c: Ctx): SceneOut => {
     [tChula + 3.0, { look: 0.3, lookY: 0.5 }],
     [tLook + 1, { look: 0.6, lookY: 0.05 }],
   ]);
-  // Jalal: painting the lower border → steps back → admires
+  // Jalal: on the bamboo ladder at the shop facade painting the board's lower-left border →
+  // climbs down (while the camera is still on the street) → off-screen he crosses to the road →
+  // on L15 (“দোকানের সামনে দাঁড়ায়া … তাকাইয়া ছিলাম”) he stands on the road admiring it.
+  const tDown = Math.min(11.4, tChula - 1.5);
+  const lp = ladderPose(t, [
+    [0, 3],
+    [tDown, 3],
+    [tDown + 1.3, 0],
+  ]);
+  const onLadder = t < tChula + 0.2;
   const jw = walkKeys(t, [
-    [0, 925],
-    [10.6, 925],
-    [12.4, 880],
-    [99, 880],
+    [0, 900],
+    [99, 900],
   ]);
-  const jFlip = jw.moving ? true : false;
-  const painting = t < 9.6;
-  const hf = arm(t, restHand('J', jw.x, jFlip), [
-    [0, strokeHand(t, [1070, 300], 70, 0.5)],
-    [9.4, strokeHand(t, [1070, 300], 70, 0.5)],
-    [10.2, null],
+  const painting = t < tDown - 0.2;
+  const jx = onLadder ? lp.x : jw.x;
+  const sF = pz(FACADE_Y);
+  const hfLadder = arm(t, restHand("J", lp.x, false, false, lp.y, sF), [
+    [0, strokeHand(t, [968 + SHOP.dx, 296], 44, 0.5)],
+    [tDown - 0.4, strokeHand(t, [968 + SHOP.dx, 296], 44, 0.5)],
+    [tDown, null],
+  ]);
+  const hrLadder: V2 | null =
+    t < tDown + 0.2 ? [lp.x - 18, lp.y - 205 * sF] : null; // steadies himself on the rail
+  const hfRoad = arm(t, restHand("J", 900, false), [
+    [0, null],
     [tLook + 2.6, null],
-    [tLook + 3.2, [960, 575]],
-    [99, [960, 575]],
+    [tLook + 3.2, [985, 575]],
+    [99, [985, 575]],
   ]);
-  const jLook = lookSwitch(t, [
-    [0, L('J', 925, [1070, 300])],
-    [10.4, { look: -0.5, lookY: 0.1 }],
-    [12.6, L('J', 880, SIGN)],
-    [tLook - 0.3, L('J', 880, [1050, 260])],
-    [tLook + 2.2, L('J', 880, [1160, 240])],
-  ]);
+  const jLook = onLadder
+    ? lookSwitch(t, [
+        [0, L("J", lp.x, [968 + SHOP.dx, 296], lp.y, sF)],
+        [tDown - 0.3, { look: 0.15, lookY: 0.75 }],
+      ])
+    : lookSwitch(t, [
+        [0, L("J", 900, sg())],
+        [tLook - 0.3, L("J", 900, [1050 + SHOP.dx, 260])],
+        [tLook + 2.2, L("J", 900, [1160 + SHOP.dx, 240])],
+      ]);
   return {
-    bg: 'bazaar',
+    bg: "bazaar",
     pal: PAL.dawn,
     bgProps: { openShutter: false },
     cam: cutCam(c, [
       [0, [960, 520, 1.04], [900, 512, 1.1]],
-      [tStalls, [680, 500, 1.28], [600, 498, 1.34]],
-      [tChula, [330, 440, 2.6], [320, 436, 2.7]],
+      [tStalls, [680, 500, 1.28], [620, 498, 1.32]],
+      [tChula, [300, 470, 2.6], [292, 466, 2.7]],
       [tLook, [990, 470, 1.25], [1020, 430, 1.5]],
     ]),
     bgFront: (
       <>
-        <BazaarLife g={g} density={1} />
-        <KettleSteam t={g} x={190} y={520} on={ramp(t, tChula + 0.6, tChula + 2.2)} />
+        <SignboardV1 x={mountX()} y={SIGN_MOUNT_POS[1]} s={0.92} />
+        {shopLadder()}
+        <KettleSteam
+          t={g}
+          x={190}
+          y={520}
+          on={ramp(t, tChula + 0.6, tChula + 2.2)}
+        />
       </>
     ),
+    mid: <BazaarLife g={g} density={1} />,
     actors: [
-      live({ id: 'V', x: 240, y: 660, scale: 0.62, expr: 'neutral', lean: 10 + sway(t, 2, 1.5), ...vLook, hf: vHand, seed: 4 }, t, 4, 0.6),
       live(
         {
-          id: 'J',
-          x: jw.x,
-          walk: jw.walk,
-          walkBlend: jw.walkBlend,
-          flip: jFlip,
+          id: "V",
+          x: 240,
+          y: 662,
+          scale: pz(662),
+          expr: "neutral",
+          lean: 18 + sway(t, 2, 1.5),
+          ...vLook,
+          hf: vHand,
+          seed: 4,
+        },
+        t,
+        4,
+        0.6,
+      ),
+      live(
+        {
+          id: "J",
+          x: jx,
+          ...(onLadder
+            ? {
+                y: lp.y,
+                scale: sF,
+                walk: lp.walk,
+                walkBlend: lp.walkBlend,
+                noShadow: lp.noShadow,
+                z: "back" as const,
+              }
+            : { walk: jw.walk, walkBlend: jw.walkBlend, z: "front" as const }),
+          flip: false,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [12.6, 'soft'],
-            [tLook + 0.6, 'smile'],
+            [0, "thinking"],
+            [tDown, "soft"],
+            [tLook + 0.6, "smile"],
           ]),
           ...jLook,
-          tilt: (painting ? 3 : -5) + nods(t, [tLook + 1.4, tLook + 3.6], 4) + (t > 12.6 ? -2 : 0),
-          lean: sigh(t, 13.2, -3, 2.2),
-          hf,
+          tilt:
+            (painting ? 4 : -5) +
+            nods(t, [tLook + 1.4, tLook + 3.6], 4) +
+            (t > tLook ? -2 : 0),
+          lean: onLadder ? (painting ? 6 : 0) : sigh(t, tLook + 0.8, -3, 2.2),
+          hf: onLadder ? hfLadder : hfRoad,
+          hr: onLadder ? hrLadder : null,
           brush: true,
-          brushPaint: '#ffe054',
-          z: 'front',
+          brushPaint: "#ffe054",
         },
         t,
         1,
         painting ? 0.3 : 1,
       ),
     ],
-    props: <SignboardV1 x={SIGN_MOUNT_POS[0]} y={SIGN_MOUNT_POS[1]} s={0.92} />,
   };
 };
 
@@ -109,54 +208,65 @@ export const sh02 = (c: Ctx): SceneOut => {
   const tLeaf = c.T(17, 2);
   const tHand = c.T(17, 3);
   const tProud = c.T(17, 4);
-  const hf = arm(t, restHand('J', 900, false), [
+  const hf = arm(t, restHand("J", 900, false), [
     [0, null],
     [tHand - 0.9, null],
-    [tHand - 0.2, [1150, 268]],
-    [tHand + 1.9, [1215, 266]],
-    [tProud - 0.1, [1060, 420]],
+    [tHand - 0.2, [990, 560]],
+    [tHand + 1.9, [1000, 548]],
+    [tProud - 0.1, [1060, 470]],
     [tProud + 0.6, [952, 470]],
     [tProud + 2.2, [952, 470]],
     [tProud + 2.9, null],
   ]);
-  const prog = 0.96 + 0.04 * ramp(t, tHand - 0.2, tHand + 1.9);
+  const prog = 1; // the board was finished in SH01; SH02 is an admiring montage
   return {
-    bg: 'bazaar',
+    bg: "bazaar",
     pal: PAL.dawn,
     bgProps: { openShutter: false },
     cam: cutCam(c, [
-      [0, [1040, 292, 2.4], [1060, 290, 2.55]],
-      [tLeaf, [1275, 228, 3.1], [1335, 228, 3.1]],
-      [tHand, [1180, 262, 2.9], [1200, 262, 3.0]],
-      [tProud, [1010, 365, 1.85], [1000, 372, 1.78]],
+      [0, [1440, 292, 2.4], [1452, 290, 2.55]],
+      [tLeaf, [1535, 228, 3.1], [1595, 228, 3.1]],
+      [tHand, [935, 455, 2.2], [940, 452, 2.3]],
+      [tProud, [1120, 372, 1.6], [1110, 378, 1.55]],
     ]),
-    bgFront: <BazaarLife g={g} density={1} />,
+    bgFront: (
+      <>
+        <SignboardV1
+          x={mountX()}
+          y={SIGN_MOUNT_POS[1]}
+          s={0.92}
+          paintProgress={prog}
+        />
+        {shopLadder()}
+      </>
+    ),
+    mid: <BazaarLife g={g} density={1} />,
     actors: [
       live(
         {
-          id: 'J',
+          id: "J",
           x: 900,
           ...ex<Expr>(t, [
-            [0, 'soft'],
-            [tProud, 'smile'],
+            [0, "soft"],
+            [tProud, "smile"],
           ]),
           ...lookSwitch(t, [
-            [0, L('J', 900, SIGN)],
-            [tHand - 0.4, L('J', 900, [1190, 268])],
-            [tProud + 0.4, L('J', 900, [1060, 250])],
+            [0, L("J", 900, sg())],
+            [tHand - 0.4, L("J", 900, [1000, 545])],
+            [tProud + 0.4, L("J", 900, [1300, 250])],
           ]),
-          tilt: -5 + nod(t, tProud + 0.9, 5) - ramp(t, tProud, tProud + 0.8) * 3,
+          tilt:
+            -5 + nod(t, tProud + 0.9, 5) - ramp(t, tProud, tProud + 0.8) * 3,
           lean: -ramp(t, tProud, tProud + 0.8) * 3,
           hf,
           brush: true,
-          brushPaint: '#ffe054',
-          z: 'front',
+          brushPaint: "#ffe054",
+          z: "front",
         },
         t,
         2,
       ),
     ],
-    props: <SignboardV1 x={SIGN_MOUNT_POS[0]} y={SIGN_MOUNT_POS[1]} s={0.92} paintProgress={prog} />,
   };
 };
 
@@ -178,48 +288,55 @@ export const sh03 = (c: Ctx): SceneOut => {
   // passerby gaze: road ahead → shop/board → Jalal while asking → board again
   const pLook = lookSwitch(t, [
     [0, { look: 0.5, lookY: 0.02 }],
-    [tStop - 1.2, L('P', 700, [1000, 420])],
-    [tLookUp, L('P', 720, SIGN)],
-    [tAsk - 0.3, L('P', 720, [1000, 300])],
-    [tJ2, L('P', 720, SIGN)],
+    [tStop - 1.2, L("P", 700, [1000, 420])],
+    [tLookUp, L("P", 720, sg())],
+    [tAsk - 0.3, L("P", 720, [1000, 300])],
+    [tJ2, L("P", 720, sg())],
   ]);
   // Jalal: still admiring → hears the stranger → turns to face him
   const jTurn = tStop - 0.6;
   const jFlip = t >= jTurn;
   const jLook = lookSwitch(t, [
-    [0, L('J', 1000, SIGN)],
-    [jTurn, L('J', 1000, [720, 330])],
-    [tJ2 - 0.15, L('J', 1000, SIGN)],
-    [tJ2 + 0.9, L('J', 1000, [720, 330])],
+    [0, L("J", 1000, sg())],
+    [jTurn, L("J", 1000, [720, 330])],
+    [tJ2 - 0.15, L("J", 1000, sg())],
+    [tJ2 + 0.9, L("J", 1000, [720, 330])],
   ]);
   const jRestR: V2 = [1073, 700];
   return {
-    bg: 'bazaar',
+    bg: "bazaar",
     pal: PAL.dawn,
     bgProps: { openShutter: false },
     cam: cutCam(c, [
       [0, [640, 485, 1.3], [820, 470, 1.38]],
-      [tLookUp, [930, 360, 1.55], [950, 350, 1.62]],
+      [tLookUp, [1100, 360, 1.55], [1110, 350, 1.62]],
       [tAsk - 0.25, [760, 430, 2.0], [770, 428, 2.08]],
       [tProud - 0.2, [880, 425, 1.72], [900, 418, 1.84]],
     ]),
-    bgFront: <BazaarLife g={g} density={1} />,
+    bgFront: (
+      <>
+        <SignboardV1 x={mountX()} y={SIGN_MOUNT_POS[1]} s={0.92} />
+        {shopLadder()}
+      </>
+    ),
+    mid: <BazaarLife g={g} density={1} />,
     actors: [
       live(
         {
-          id: 'P',
+          id: "P",
           x: pw.x,
           walk: pw.walk,
           walkBlend: pw.walkBlend,
           flip: false,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [tLookUp + 0.4, 'thinking'],
+            [0, "neutral"],
+            [tLookUp + 0.4, "thinking"],
           ]),
           ...pLook,
           lean: stopped ? take(t, tStop, 3, 0.7) * 0.6 : 0,
           tilt: stopped ? -6 + Math.sin(t * 0.7) * 1.5 : 0,
-          hr: stopped && t > tLookUp + 0.5 && t < tAsk - 0.2 ? [690, 640] : null,
+          hr:
+            stopped && t > tLookUp + 0.5 && t < tAsk - 0.2 ? [690, 640] : null,
         },
         t,
         3,
@@ -227,26 +344,28 @@ export const sh03 = (c: Ctx): SceneOut => {
       ),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1000,
           flip: jFlip,
           ...ex<Expr>(t, [
-            [0, 'smile'],
-            [jTurn, 'neutral'],
-            [tAsk + 0.5, 'smile'],
+            [0, "smile"],
+            [jTurn, "neutral"],
+            [tAsk + 0.5, "smile"],
           ]),
           ...jLook,
           lean: take(t, jTurn, -2, 0.6) - ramp(t, tProud, tProud + 0.6) * 3,
           tilt: -ramp(t, tProud, tProud + 0.6) * 3,
-          hr: t >= tJ1 ? pointTo(t, tJ1 + 0.1, jRestR, [1150, 262], tJ2 - tJ1 + 0.4, 0.5) : null,
+          hr:
+            t >= tJ1
+              ? pointTo(t, tJ1 + 0.1, jRestR, [1165, 402], tJ2 - tJ1 + 0.4, 0.5)
+              : null,
           brush: true,
-          z: 'front',
+          z: "front",
         },
         t,
         1,
       ),
     ],
-    props: <SignboardV1 x={SIGN_MOUNT_POS[0]} y={SIGN_MOUNT_POS[1]} s={0.92} />,
   };
 };
 
@@ -265,47 +384,50 @@ export const sh04 = (c: Ctx): SceneOut => {
   ]);
   const gone = pw.x < -250;
   const pLook = lookSwitch(t, [
-    [0, L('P', 720, SIGN)],
-    [tP1 - 0.25, L('P', 720, [1000, 300])],
-    [tP2 + 0.6, L('P', 720, SIGN)],
+    [0, L("P", 720, sg())],
+    [tP1 - 0.25, L("P", 720, [1000, 300])],
+    [tP2 + 0.6, L("P", 720, sg())],
     [tLeave, { look: -0.5, lookY: 0.05 }],
   ]);
   const jLook = lookSwitch(t, [
-    [0, L('J', 1000, [720, 330])],
-    [tP2 + 1.0, L('J', 1000, SIGN)],
-    [tLeave + 0.4, L('J', 1000, [500, 380])],
-    [tLeave + 2.2, L('J', 1000, [1080, 300])],
+    [0, L("J", 1000, [720, 330])],
+    [tP2 + 1.0, L("J", 1000, sg())],
+    [tLeave + 0.4, L("J", 1000, [500, 380])],
+    [tLeave + 2.2, L("J", 1000, [1080, 300])],
   ]);
   return {
-    bg: 'bazaar',
+    bg: "bazaar",
     pal: PAL.dawn,
     bgProps: { openShutter: false },
     cam: cutCam(c, [
-      [0, [860, 340, 1.75], [880, 330, 1.85]],
+      [0, [1080, 330, 1.6], [1095, 325, 1.68]],
       [tSilent, [780, 425, 2.15], [790, 425, 2.22]],
       [tP2, [1000, 405, 2.35], [1000, 410, 2.45]],
       [tLeave, [900, 430, 1.88], [950, 432, 1.98]],
     ]),
-    bgFront: <BazaarLife g={g} density={1} />,
+    mid: <BazaarLife g={g} density={1} />,
     actors: [
       ...(gone
         ? []
         : [
             live(
               {
-                id: 'P' as const,
+                id: "P" as const,
                 x: pw.x,
                 walk: pw.walk,
                 walkBlend: pw.walkBlend,
                 flip: pw.flip ?? false,
                 ...ex<Expr>(t, [
-                  [0, 'thinking'],
-                  [tP1, 'bitter'],
-                  [tLeave, 'neutral'],
+                  [0, "thinking"],
+                  [tP1, "bitter"],
+                  [tLeave, "neutral"],
                 ]),
                 ...pLook,
                 tilt: pw.moving ? 0 : 5 + shake(t, tP2 + 0.2, 0.15) * 10,
-                hr: !pw.moving && t > 0.6 && t < tP1 - 0.3 ? ([700, 650] as V2) : null,
+                hr:
+                  !pw.moving && t > 0.6 && t < tP1 - 0.3
+                    ? ([700, 650] as V2)
+                    : null,
               },
               t,
               3,
@@ -314,26 +436,34 @@ export const sh04 = (c: Ctx): SceneOut => {
           ]),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1000,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'smile'],
-            [tP2 + 0.5, 'surprised'],
-            [tLeave + 0.6, 'sad'],
+            [0, "smile"],
+            [tP2 + 0.5, "surprised"],
+            [tLeave + 0.6, "sad"],
           ]),
           ...jLook,
           lean: take(t, tP2 + 0.7, -4, 0.9) + sigh(t, tLeave + 1.6, 4, 2.0),
           tilt: 2 * ramp(t, tLeave + 1, tLeave + 2.5),
           brush: true,
-          z: 'front',
+          z: "front",
         },
         t,
         1,
       ),
     ],
-    props: (
-      <SignboardV1 x={SIGN_MOUNT_POS[0]} y={SIGN_MOUNT_POS[1]} s={0.92} distanceBlur={t < tSilent ? 0.55 : 0.15} />
+    bgFront: (
+      <>
+        <SignboardV1
+          x={mountX()}
+          y={SIGN_MOUNT_POS[1]}
+          s={0.92}
+          distanceBlur={t < tSilent ? 0.55 : 0.15}
+        />
+        {shopLadder()}
+      </>
     ),
   };
 };
@@ -351,7 +481,7 @@ export const sh05 = (c: Ctx): SceneOut => {
   const tFear = c.T(41, 0);
   const tLeft = c.T(41, 1);
   const X = 990;
-  const hf = arm(t, restHand('J', X, false), [
+  const hf = arm(t, restHand("J", X, false), [
     [0, null],
     [tHand - 0.4, null],
     [tHand + 0.5, [1060, 545]],
@@ -360,7 +490,7 @@ export const sh05 = (c: Ctx): SceneOut => {
     [tLeft + 1.4, [1028, 612]],
     [tLeft + 2.4, null],
   ]);
-  const hr = arm(t, restHand('J', X, false, true), [
+  const hr = arm(t, restHand("J", X, false, true), [
     [0, null],
     [tNights + 0.2, null],
     [tNights + 0.9, [968, 392]],
@@ -368,18 +498,18 @@ export const sh05 = (c: Ctx): SceneOut => {
     [tNights + 3.3, null],
   ]);
   const look = lookSwitch(t, [
-    [0, L('J', X, [500, 450])],
-    [tStare - 0.2, L('J', X, SIGN)],
+    [0, L("J", X, [500, 450])],
+    [tStare - 0.2, L("J", X, sg())],
     [tNights + 0.5, { look: 0.15, lookY: 0.45 }],
-    [tRead, L('J', X, SIGN)],
+    [tRead, L("J", X, sg())],
     [tBig, { look: -0.6, lookY: 0.05 }],
-    [tHand - 0.2, L('J', X, [1060, 545])],
-    [tId + 1.4, L('J', X, SIGN)],
-    [tFear + 0.3, L('J', X, [1030, 610])],
+    [tHand - 0.2, L("J", X, [1060, 545])],
+    [tId + 1.4, L("J", X, sg())],
+    [tFear + 0.3, L("J", X, [1030, 610])],
     [tLeft, { look: 0.1, lookY: 0.55 }],
   ]);
   return {
-    bg: 'bazaar',
+    bg: "bazaar",
     pal: PAL.dawn,
     bgProps: { openShutter: false },
     cam: cutCam(c, [
@@ -389,34 +519,42 @@ export const sh05 = (c: Ctx): SceneOut => {
       [tHand, [1030, 500, 2.75], [1035, 505, 2.9]],
       [tFear, [990, 425, 2.55], [990, 432, 2.8]],
     ]),
-    bgFront: <BazaarLife g={g} density={2} />,
+    bgFront: (
+      <>
+        <SignboardV1 x={mountX()} y={SIGN_MOUNT_POS[1]} s={0.92} />
+        {shopLadder()}
+      </>
+    ),
+    mid: <BazaarLife g={g} density={2} />,
     actors: [
       live(
         {
-          id: 'J',
+          id: "J",
           x: X,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [tStare, 'sad'],
-            [tBig, 'worried'],
-            [tHand, 'soft'],
-            [tFear, 'sad'],
+            [0, "neutral"],
+            [tStare, "sad"],
+            [tBig, "worried"],
+            [tHand, "soft"],
+            [tFear, "sad"],
           ]),
           ...look,
           look: look.look + shake(t, tRead + 1.2, 0.2, 1.6, 2),
-          lean: lerp(2, 6, ramp(t, 0, tBig)) + sigh(t, tLeft + 0.2, 5, 2.4) - 3 * win(t, tBig, tOpen + 2.5, 0.6),
+          lean:
+            lerp(2, 6, ramp(t, 0, tBig)) +
+            sigh(t, tLeft + 0.2, 5, 2.4) -
+            3 * win(t, tBig, tOpen + 2.5, 0.6),
           tilt: -3 + 4 * ramp(t, tLeft, tLeft + 1.4),
           hf,
           hr,
           brush: true,
-          brushPaint: '#ffe054',
-          z: 'front',
+          brushPaint: "#ffe054",
+          z: "front",
         },
         t,
         1,
       ),
     ],
-    props: <SignboardV1 x={SIGN_MOUNT_POS[0]} y={SIGN_MOUNT_POS[1]} s={0.92} />,
   };
 };
 
@@ -442,7 +580,7 @@ export const sh06 = (c: Ctx): SceneOut => {
   const atRack = !jw.moving && jw.x < 1050;
   const hf = atTable ? wipeHand(t, [1268, WT - 12], 52, 1.9) : null;
   const hr = atRack
-    ? arm(t, restHand('J', 965, true, true), [
+    ? arm(t, restHand("J", 965, true, true), [
         [tBrush + 1.6, null],
         [tBrush + 2.3, [842, 300]],
         [tFather + 0.6, [818, 302]],
@@ -454,20 +592,20 @@ export const sh06 = (c: Ctx): SceneOut => {
       : null;
   const look = atRack
     ? lookSwitch(t, [
-        [tBrush + 1.4, L('J', 965, [835, 260])],
+        [tBrush + 1.4, L("J", 965, [835, 260])],
         [tSelf - 0.6, { look: 0.5, lookY: 0.1 }],
       ])
     : atTable
       ? t < tShop
-        ? L('J', 1360, [1268, WT - 10])
+        ? L("J", 1360, [1268, WT - 10])
         : lookSwitch(t, [
-            [tShop, L('J', 1360, [1268, WT - 10])],
-            [tRoof, L('J', 1360, [960, 160])],
-            [tBench - 0.1, L('J', 1360, [1268, WT - 10])],
+            [tShop, L("J", 1360, [1268, WT - 10])],
+            [tRoof, L("J", 1360, [960, 160])],
+            [tBench - 0.1, L("J", 1360, [1268, WT - 10])],
           ])
       : { look: jw.flip ? -0.5 : 0.5, lookY: 0.05 };
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -484,23 +622,26 @@ export const sh06 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'J',
+          id: "J",
           x: jw.x,
           walk: jw.walk,
           walkBlend: jw.walkBlend,
           flip: jw.flip ?? true,
           ...ex<Expr>(t, [
-            [0, 'soft'],
-            [tFather, 'smile'],
-            [tSelf + 3, 'soft'],
+            [0, "soft"],
+            [tFather, "smile"],
+            [tSelf + 3, "soft"],
           ]),
           ...look,
           lean: atTable ? 8 : 0,
-          tilt: (atTable ? 4 : 0) + nod(t, tFather + 1.4, 4) + nods(t, [0.9, 2.8], 3),
+          tilt:
+            (atTable ? 4 : 0) +
+            nod(t, tFather + 1.4, 4) +
+            nods(t, [0.9, 2.8], 3),
           hf,
           hr,
           brush: true,
-          brushPaint: '#265c3a',
+          brushPaint: "#265c3a",
         },
         t,
         1,
@@ -531,14 +672,14 @@ export const sh07 = (c: Ctx): SceneOut => {
   const tGift = c.T(53, 10);
   // Jalal paints throughout; pauses to listen / accept
   const listening = win(t, tX1 - 0.3, tX3 + 2.2, 0.4) > 0.5 || t > tTea - 0.2;
-  const p = jalalPaint(t, { expr: 'smile' }, listening);
+  const p = jalalPaint(t, { expr: "smile" }, listening);
   const jLook = listening
     ? lookSwitch(t, [
-        [tX1 - 0.3, L('J', 1380, [900, 330])],
-        [tX3say, L('J', 1380, [700, 340])],
-        [tTea - 0.2, L('J', 1380, [1060, 560])],
-        [tTea + 1.6, L('J', 1380, [900, 330])],
-        [tGift, L('J', 1380, [740, 560])],
+        [tX1 - 0.3, L("J", 1380, [900, 330])],
+        [tX3say, L("J", 1380, [700, 340])],
+        [tTea - 0.2, L("J", 1380, [1060, 560])],
+        [tTea + 1.6, L("J", 1380, [900, 330])],
+        [tGift, L("J", 1380, [740, 560])],
       ])
     : { look: p.look ?? 0, lookY: p.lookY ?? 0 };
   // customers walk in from the doorway
@@ -554,7 +695,7 @@ export const sh07 = (c: Ctx): SceneOut => {
     [tX3say + 0.2, 680],
     [99, 680],
   ]);
-  const x1Tea = arm(t, restHand('X1', 900, false), [
+  const x1Tea = arm(t, restHand("X1", 900, false), [
     [0, null],
     [tTea - 0.2, null],
     [tTea + 0.6, [1150, WT - 22]],
@@ -563,19 +704,19 @@ export const sh07 = (c: Ctx): SceneOut => {
   ]);
   const teaOnTable = t > tTea + 1.3;
   const teaInHand = t > tTea - 1.4 && !teaOnTable;
-  const x3Gift = arm(t, restHand('X3', 680, false), [
+  const x3Gift = arm(t, restHand("X3", 680, false), [
     [0, null],
     [tGift, null],
     [tGift + 0.8, [840, 600]],
     [99, [842, 602]],
   ]);
   const boards: [number, number, string, string, string][] = [
-    [tTea1, 600, 'চায়ের দোকান', '#7a2e26', '#ffe2a8'],
-    [tMudi, 820, 'মুদি দোকান', '#24508a', '#ffffff'],
-    [tNew, 1040, 'নতুন ব্যবসা', '#2f6b3a', '#ffe054'],
+    [tTea1, 600, "চায়ের দোকান", "#7a2e26", "#ffe2a8"],
+    [tMudi, 820, "মুদি দোকান", "#24508a", "#ffffff"],
+    [tNew, 1040, "নতুন ব্যবসা", "#2f6b3a", "#ffe054"],
   ];
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.memory,
     worktable: true,
     cam: cutCam(c, [
@@ -591,22 +732,44 @@ export const sh07 = (c: Ctx): SceneOut => {
       <>
         {boards.map(([at, x, txt, bg, fg]) => {
           const k = popIn(t, at);
-          return k > 0 ? <MiniBoard key={txt} x={x} y={430} text={txt} bg={bg} fg={fg} s={0.82 * k} rot={x === 820 ? 2 : -1.5} /> : null;
+          return k > 0 ? (
+            <MiniBoard
+              key={txt}
+              x={x}
+              y={430}
+              text={txt}
+              bg={bg}
+              fg={fg}
+              s={0.82 * k}
+              rot={x === 820 ? 2 : -1.5}
+            />
+          ) : null;
         })}
         <DoorwayLife g={g} sid="sh07" />
       </>
     ),
     actors: [
-      live({ ...p, ...jLook, tilt: (p.tilt ?? 0) + nods(t, [tX1 + 2.6, tX3 + 1.8, tTea + 1.2, tGift + 1.0], 5) }, t, 1, 0.5),
       live(
         {
-          id: 'X1',
+          ...p,
+          ...jLook,
+          tilt:
+            (p.tilt ?? 0) +
+            nods(t, [tX1 + 2.6, tX3 + 1.8, tTea + 1.2, tGift + 1.0], 5),
+        },
+        t,
+        1,
+        0.5,
+      ),
+      live(
+        {
+          id: "X1",
           x: x1.x,
           walk: x1.walk,
           walkBlend: x1.walkBlend,
           flip: false,
-          expr: 'smile',
-          ...(x1.moving ? { look: 0.5, lookY: 0 } : L('X1', 900, [1380, 330])),
+          expr: "smile",
+          ...(x1.moving ? { look: 0.5, lookY: 0 } : L("X1", 900, [1380, 330])),
           hf: x1Tea,
         },
         t,
@@ -615,15 +778,15 @@ export const sh07 = (c: Ctx): SceneOut => {
       ),
       live(
         {
-          id: 'X3',
+          id: "X3",
           x: x3.x,
           walk: x3.walk,
           walkBlend: x3.walkBlend,
           flip: false,
-          expr: 'smile',
-          ...(x3.moving ? { look: 0.5, lookY: 0 } : L('X3', 680, [1380, 330])),
+          expr: "smile",
+          ...(x3.moving ? { look: 0.5, lookY: 0 } : L("X3", 680, [1380, 330])),
           hf: x3Gift,
-          z: 'front',
+          z: "front",
         },
         t,
         13,
@@ -634,12 +797,19 @@ export const sh07 = (c: Ctx): SceneOut => {
       <>
         <PaintPotsAndTools x={1510} y={WT - 4} />
         <JalalShopBoard x={1295} y={WT - 32} s={0.62} />
-        {teaInHand && x1Tea && <TeaGlass x={x1Tea[0] + 6} y={x1Tea[1] + 10} steam={1} />}
-        {teaInHand && !x1Tea && <TeaGlass x={x1.x + 66} y={930 - 228} steam={1} />}
+        {teaInHand && x1Tea && (
+          <TeaGlass x={x1Tea[0] + 6} y={x1Tea[1] + 10} steam={1} />
+        )}
+        {teaInHand && !x1Tea && (
+          <TeaGlass x={x1.x + 66} y={930 - 228} steam={1} />
+        )}
         {teaOnTable && <TeaGlass x={1156} y={WT - 6} steam={1} />}
       </>
     ),
-    front: t > tGift - 1.5 ? <JuteBag at={x3Gift ?? [742, 700]} s={0.9} /> : undefined,
+    front:
+      t > tGift - 1.5 ? (
+        <JuteBag at={x3Gift ?? [742, 700]} s={0.9} />
+      ) : undefined,
   };
 };
 
@@ -657,16 +827,16 @@ export const sh08 = (c: Ctx): SceneOut => {
   const X = 1320;
   const stopAt = tNoStop - 0.2;
   const look = lookSwitch(t, [
-    [0, L('J', X, [1300, WT])],
-    [tPhone + 0.4, L('J', X, [300, 560])],
-    [tFast + 1.6, L('J', X, [1300, WT])],
-    [tPass + 0.2, L('J', X, [280, 560])],
-    [stopAt + 1.4, L('J', X, [1300, WT])],
-    [tPaints + 0.3, L('J', X, [1470, WT - 20])],
-    [tHope, L('J', X, [280, 520])],
+    [0, L("J", X, [1300, WT])],
+    [tPhone + 0.4, L("J", X, [300, 560])],
+    [tFast + 1.6, L("J", X, [1300, WT])],
+    [tPass + 0.2, L("J", X, [280, 560])],
+    [stopAt + 1.4, L("J", X, [1300, WT])],
+    [tPaints + 0.3, L("J", X, [1470, WT - 20])],
+    [tHope, L("J", X, [280, 520])],
   ]);
   const wiping = t > tWipe - 0.3;
-  const hf = arm(t, restHand('J', X, true), [
+  const hf = arm(t, restHand("J", X, true), [
     [0, [1250, WT - 6]],
     [tPaints, [1250, WT - 6]],
     [tPaints + 0.8, [1460, WT - 24]],
@@ -677,7 +847,7 @@ export const sh08 = (c: Ctx): SceneOut => {
     [99, [1440, WT - 14]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.day,
     worktable: true,
     cam: cutCam(c, [
@@ -694,18 +864,56 @@ export const sh08 = (c: Ctx): SceneOut => {
         generic={t > tPass - 1}
         extra={
           <>
-            <Passer t={t} g={g} id="V" keys={[[0, -120], [tPhone - 0.6, -120], [tPrint + 2.2, 520]]} y={752} scale={0.52} seed={51} extra={{ phone: true, hf: [0, 0] as V2, lookY: 0.4 }} look={0.25} />
+            <Passer
+              t={t}
+              g={g}
+              id="V"
+              keys={[
+                [0, -120],
+                [tPhone - 0.6, -120],
+                [tPrint + 2.2, 520],
+              ]}
+              y={DOOR_Y2}
+              scale={pz(DOOR_Y2, "workshop")}
+              seed={51}
+              extra={{ phone: true, hf: [0, 0] as V2, lookY: 0.4 }}
+              look={0.25}
+            />
             <Passer
               t={t}
               g={g}
               id="X1"
-              keys={[[0, 580], [tPrint - 0.6, 580], [tFast + 3.2, -140]]}
-              y={748}
-              scale={0.5}
+              keys={[
+                [0, 580],
+                [tPrint - 0.6, 580],
+                [tFast + 3.2, -140],
+              ]}
+              y={DOOR_Y1}
+              scale={pz(DOOR_Y1, "workshop")}
               seed={52}
-              carry={(x, flip) => <DigitalFlexBanner x={x + (flip ? -26 : 26)} y={748 - 168} s={0.36} />}
+              carry={(x, flip) => (
+                <DigitalFlexBanner
+                  x={x + (flip ? -26 : 26) * (pz(DOOR_Y1, "workshop") / 0.5)}
+                  y={DOOR_Y1 - 168 * (pz(DOOR_Y1, "workshop") / 0.5)}
+                  s={0.36 * (pz(DOOR_Y1, "workshop") / 0.5)}
+                />
+              )}
             />
-            <Passer t={t} g={g} id="X2" keys={[[0, -140], [stopAt - 1.8, 120], [stopAt, 270], [stopAt + 1.1, 270], [stopAt + 3.2, 560]]} y={748} scale={0.49} seed={53} />
+            <Passer
+              t={t}
+              g={g}
+              id="X2"
+              keys={[
+                [0, -140],
+                [stopAt - 1.8, 120],
+                [stopAt, 270],
+                [stopAt + 1.1, 270],
+                [stopAt + 3.2, 560],
+              ]}
+              y={DOOR_Y1}
+              scale={pz(DOOR_Y1, "workshop")}
+              seed={53}
+            />
           </>
         }
       />
@@ -713,18 +921,22 @@ export const sh08 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'J',
+          id: "J",
           x: X,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'sad'],
-            [stopAt + 0.2, 'soft'],
-            [stopAt + 1.3, 'sad'],
-            [tHope + 0.6, 'soft'],
+            [0, "sad"],
+            [stopAt + 0.2, "soft"],
+            [stopAt + 1.3, "sad"],
+            [tHope + 0.6, "soft"],
           ]),
           ...look,
           look: look.look + shake(t, tFast + 0.4, 0.12, 1.2, 2),
-          lean: 7 + take(t, stopAt + 0.2, -3, 0.6) + sigh(t, stopAt + 1.3, 4, 2.0) - 3 * ramp(t, tHope, tHope + 1),
+          lean:
+            7 +
+            take(t, stopAt + 0.2, -3, 0.6) +
+            sigh(t, stopAt + 1.3, 4, 2.0) -
+            3 * ramp(t, tHope, tHope + 1),
           tilt: wiping ? 7 : 3,
           hf,
           hr: wiping ? [1500, WT - 18] : [1430, WT - 8],
@@ -752,7 +964,7 @@ export const sh09 = (c: Ctx): SceneOut => {
     [99, 880],
   ]);
   const talking = win(t, tSchool - 0.2, c.d - 0.2, 0.3);
-  const tHand = arm(t, restHand('T', tw.x, false), [
+  const tHand = arm(t, restHand("T", tw.x, false), [
     [0, null],
     [tIntro + 0.7, null],
     [tIntro + 1.1, [918, 488]], // polite greeting: hand to the chest, notebook clear of the face
@@ -768,7 +980,7 @@ export const sh09 = (c: Ctx): SceneOut => {
     [99, [975, 590]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -780,22 +992,28 @@ export const sh09 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'T',
+          id: "T",
           x: tw.x,
           walk: tw.walk,
           walkBlend: tw.walkBlend,
           flip: false,
           ...ex<Expr>(t, [
-            [0, 'smile'],
-            [tSchool, 'soft'],
-            [tRead, 'smile'],
+            [0, "smile"],
+            [tSchool, "soft"],
+            [tRead, "smile"],
           ]),
-          ...(tw.moving ? { look: 0.6, lookY: 0.05 } : lookSwitch(t, [[3.8, L('T', 880, [1380, 330])], [tKids + 0.2, L('T', 880, [985, 700])], [tKids + 1.6, L('T', 880, [1380, 330])]])),
+          ...(tw.moving
+            ? { look: 0.6, lookY: 0.05 }
+            : lookSwitch(t, [
+                [3.8, L("T", 880, [1380, 330])],
+                [tKids + 0.2, L("T", 880, [985, 700])],
+                [tKids + 1.6, L("T", 880, [1380, 330])],
+              ])),
           mouth: murmur(t, talking, 3),
           tilt: nod(t, tIntro + 1.2, 6),
           hf: tHand,
           notebook: true,
-          z: 'front',
+          z: "front",
         },
         t,
         6,
@@ -803,20 +1021,24 @@ export const sh09 = (c: Ctx): SceneOut => {
       ),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1360,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [1.6, 'smile'],
-            [tSchool, 'soft'],
+            [0, "neutral"],
+            [1.6, "smile"],
+            [tSchool, "soft"],
           ]),
           ...lookSwitch(t, [
-            [0, L('J', 1360, [1290, WT])],
-            [1.2, L('J', 1360, [tw.x, 330])],
+            [0, L("J", 1360, [1290, WT])],
+            [1.2, L("J", 1360, [tw.x, 330])],
           ]),
           lean: lerp(7, 1, ramp(t, 1.2, 3)),
-          tilt: nods(t, [tIntro + 1.4, tSchool + 2.0, tKids + 1.5, tRead + 0.8], 5),
+          tilt: nods(
+            t,
+            [tIntro + 1.4, tSchool + 2.0, tKids + 1.5, tRead + 0.8],
+            5,
+          ),
           hf: t < 1.4 ? wipeHand(t, [1290, WT - 10], 40, 1.3) : [1290, WT - 10],
           brush: true,
         },
@@ -837,7 +1059,7 @@ export const sh10 = (c: Ctx): SceneOut => {
   const tName = c.T(70, 1);
   const tHow = c.T(70, 2);
   const tFar = c.T(70, 3);
-  const tHand = arm(t, restHand('T', 920, false), [
+  const tHand = arm(t, restHand("T", 920, false), [
     [0, null],
     [tName - 0.4, null],
     [tName + 0.3, [1030, 520]], // shows the notebook page
@@ -848,7 +1070,7 @@ export const sh10 = (c: Ctx): SceneOut => {
     [tFar + 2.4, [640, 432]],
     [tFar + 3.0, null],
   ]);
-  const jHand = arm(t, restHand('J', 1360, true), [
+  const jHand = arm(t, restHand("J", 1360, true), [
     [0, [1290, WT - 10]],
     [tJ1 - 0.5, [1290, WT - 10]],
     [tJ1 - 0.1, [1338, 470]], // hand to chest: “পারব না মানে?”
@@ -859,7 +1081,7 @@ export const sh10 = (c: Ctx): SceneOut => {
     [99, [1290, WT - 10]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -873,40 +1095,40 @@ export const sh10 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'T',
+          id: "T",
           x: 920,
           flip: false,
-          expr: 'soft',
+          expr: "soft",
           ...lookSwitch(t, [
-            [0, L('T', 920, [1360, 330])],
-            [tName, L('T', 920, [1030, 500])],
-            [tName + 1.2, L('T', 920, [1360, 330])],
-            [tFar + 0.5, L('T', 920, [600, 420])],
-            [tFar + 2.0, L('T', 920, [1360, 330])],
+            [0, L("T", 920, [1360, 330])],
+            [tName, L("T", 920, [1030, 500])],
+            [tName + 1.2, L("T", 920, [1360, 330])],
+            [tFar + 0.5, L("T", 920, [600, 420])],
+            [tFar + 2.0, L("T", 920, [1360, 330])],
           ]),
           tilt: nods(t, [tJ2 + 1.0], 4),
           hf: tHand,
           notebook: true,
-          z: 'front',
+          z: "front",
         },
         t,
         6,
       ),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1360,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'soft'],
-            [tJ1 - 0.6, 'smile'],
+            [0, "soft"],
+            [tJ1 - 0.6, "smile"],
           ]),
           ...lookSwitch(t, [
-            [0, L('J', 1360, [920, 330])],
-            [tName + 0.1, L('J', 1360, [1030, 510])],
-            [tName + 1.5, L('J', 1360, [920, 330])],
-            [tFar + 0.6, L('J', 1360, [600, 420])],
-            [tFar + 2.1, L('J', 1360, [920, 330])],
+            [0, L("J", 1360, [920, 330])],
+            [tName + 0.1, L("J", 1360, [1030, 510])],
+            [tName + 1.5, L("J", 1360, [920, 330])],
+            [tFar + 0.6, L("J", 1360, [600, 420])],
+            [tFar + 2.1, L("J", 1360, [920, 330])],
           ]),
           lean: -2 * win(t, tJ1 - 0.3, tJ2 + 0.6) + 2,
           tilt: nods(t, [tT1 + 2.0, tHow + 0.8, tFar + 2.4], 5),
@@ -935,7 +1157,7 @@ export const sh11 = (c: Ctx): SceneOut => {
     [99, -300],
   ]);
   const tGone = tw.x < -200;
-  const jHand = arm(t, restHand('J', 1360, true), [
+  const jHand = arm(t, restHand("J", 1360, true), [
     [0, [1235, WT - 18]],
     [tJ - 0.2, [1235, WT - 18]],
     [tJ + 0.2, null],
@@ -946,7 +1168,7 @@ export const sh11 = (c: Ctx): SceneOut => {
     [99, [1270, 524]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -962,16 +1184,18 @@ export const sh11 = (c: Ctx): SceneOut => {
         : [
             live(
               {
-                id: 'T' as const,
+                id: "T" as const,
                 x: tw.x,
                 walk: tw.walk,
                 walkBlend: tw.walkBlend,
                 flip: tw.flip ?? false,
-                expr: 'smile' as Expr,
-                ...(tw.moving ? { look: -0.5, lookY: 0.05 } : L('T', 920, [1360, 330])),
+                expr: "smile" as Expr,
+                ...(tw.moving
+                  ? { look: -0.5, lookY: 0.05 }
+                  : L("T", 920, [1360, 330])),
                 tilt: nods(t, [tJ + 0.9, tJ2 + 2.4], 5),
                 notebook: true,
-                z: 'front' as const,
+                z: "front" as const,
               },
               t,
               6,
@@ -980,18 +1204,18 @@ export const sh11 = (c: Ctx): SceneOut => {
           ]),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1360,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'smile'],
-            [tN + 2.0, 'soft'],
-            [tHand + 0.8, 'thinking'],
+            [0, "smile"],
+            [tN + 2.0, "soft"],
+            [tHand + 0.8, "thinking"],
           ]),
           ...lookSwitch(t, [
-            [0, L('J', 1360, [920, 330])],
-            [tN + 0.6, L('J', 1360, [500, 380])],
-            [tHand - 0.2, L('J', 1360, [1272, 520])],
+            [0, L("J", 1360, [920, 330])],
+            [tN + 0.6, L("J", 1360, [500, 380])],
+            [tHand - 0.2, L("J", 1360, [1272, 520])],
           ]),
           lean: -3 * win(t, tJ, tJ2 + 2.6) + 2,
           tilt: -3 * win(t, tJ, tJ2 + 2.6),
@@ -1005,7 +1229,13 @@ export const sh11 = (c: Ctx): SceneOut => {
     ],
     props: (
       <>
-        <SignboardV1 x={1260} y={WT - 22} s={0.48} ropes={false} paintProgress={0} />
+        <SignboardV1
+          x={1260}
+          y={WT - 22}
+          s={0.48}
+          ropes={false}
+          paintProgress={0}
+        />
         <PaintPotsAndTools x={1520} y={WT - 4} />
       </>
     ),
@@ -1033,7 +1263,7 @@ export const sh12 = (c: Ctx): SceneOut => {
   const painting = t < 1.6;
   const jp = jalalPaint(t, {}, !painting);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -1045,13 +1275,18 @@ export const sh12 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'T',
+          id: "T",
           x: tw.x,
           walk: tw.walk,
           walkBlend: tw.walkBlend,
           flip: false,
-          expr: 'smile',
-          ...(tw.moving ? { look: 0.5, lookY: 0.02 } : lookSwitch(t, [[3.4, L('T', 740, [1380, 330])], [tPc, L('T', 740, [980, 330])]])),
+          expr: "smile",
+          ...(tw.moving
+            ? { look: 0.5, lookY: 0.02 }
+            : lookSwitch(t, [
+                [3.4, L("T", 740, [1380, 330])],
+                [tPc, L("T", 740, [980, 330])],
+              ])),
           notebook: true,
         },
         t,
@@ -1060,25 +1295,30 @@ export const sh12 = (c: Ctx): SceneOut => {
       ),
       live(
         {
-          id: 'N',
+          id: "N",
           x: nw.x,
           walk: nw.walk,
           walkBlend: nw.walkBlend,
           flip: false,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [4.0, 'soft'],
+            [0, "neutral"],
+            [4.0, "soft"],
           ]),
-          ...(nw.moving ? { look: 0.5, lookY: 0.02 } : lookSwitch(t, [[3.9, L('N', 980, [1380, 330])], [tPaper + 0.2, L('N', 980, [1060, 560])]])),
+          ...(nw.moving
+            ? { look: 0.5, lookY: 0.02 }
+            : lookSwitch(t, [
+                [3.9, L("N", 980, [1380, 330])],
+                [tPaper + 0.2, L("N", 980, [1060, 560])],
+              ])),
           tilt: nod(t, 4.3, 6),
           paper: true,
-          hf: arm(t, restHand('N', 980, false), [
+          hf: arm(t, restHand("N", 980, false), [
             [0, null],
             [tPaper, null],
             [tPaper + 0.6, [1060, 565]],
             [99, [1062, 566]],
           ]),
-          z: 'front',
+          z: "front",
         },
         t,
         8,
@@ -1088,12 +1328,17 @@ export const sh12 = (c: Ctx): SceneOut => {
         {
           ...jp,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [tVillage, 'soft'],
-            [tLoaf, 'smile'],
-            [tPc, 'thinking'],
+            [0, "neutral"],
+            [tVillage, "soft"],
+            [tLoaf, "smile"],
+            [tPc, "thinking"],
           ]),
-          ...(painting ? {} : lookSwitch(t, [[1.6, L('J', 1380, [900, 330])], [tPaper + 0.3, L('J', 1380, [1060, 565])]])),
+          ...(painting
+            ? {}
+            : lookSwitch(t, [
+                [1.6, L("J", 1380, [900, 330])],
+                [tPaper + 0.3, L("J", 1380, [1060, 565])],
+              ])),
           lean: painting ? jp.lean : 3,
           tilt: painting ? jp.tilt : laugh(t, tLoaf + 0.4, 1.2, 1.6),
         },
@@ -1115,7 +1360,7 @@ export const sh13 = (c: Ctx): SceneOut => {
   const tStraight = c.T(87, 0);
   const tCurve = c.T(87, 1);
   const placed = t > 1.6;
-  const nHand = arm(t, restHand('N', 990, false), [
+  const nHand = arm(t, restHand("N", 990, false), [
     [0, [1062, 566]],
     [0.4, [1062, 566]],
     [1.6, [1150, WT - 20]],
@@ -1125,7 +1370,7 @@ export const sh13 = (c: Ctx): SceneOut => {
     [tLook - 0.3, [1205, WT - 18]],
     [tLook + 0.3, null],
   ]);
-  const jHand = arm(t, restHand('J', 1380, true), [
+  const jHand = arm(t, restHand("J", 1380, true), [
     [0, [1310, WT - 12]],
     [tStraight, [1310, WT - 12]],
     [tStraight + 0.5, strokeHand(t, [1165, WT - 16], 90, 0.42)],
@@ -1133,7 +1378,7 @@ export const sh13 = (c: Ctx): SceneOut => {
     [tCurve + 2.0, [1290, WT - 12]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -1147,39 +1392,43 @@ export const sh13 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'N',
+          id: "N",
           x: 990,
           flip: false,
-          expr: 'soft',
+          expr: "soft",
           ...lookSwitch(t, [
-            [0, L('N', 990, [1150, WT])],
-            [tN - 0.1, L('N', 990, [1380, 330])],
-            [tNsay + 0.3, L('N', 990, [1150, WT])],
-            [tNsay + 2.2, L('N', 990, [1380, 330])],
+            [0, L("N", 990, [1150, WT])],
+            [tN - 0.1, L("N", 990, [1380, 330])],
+            [tNsay + 0.3, L("N", 990, [1150, WT])],
+            [tNsay + 2.2, L("N", 990, [1380, 330])],
           ]),
           lean: placed ? 6 : 2,
           paper: !placed,
           hf: nHand,
-          z: 'front',
+          z: "front",
         },
         t,
         8,
       ),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1380,
           flip: true,
           ...ex<Expr>(t, [
-            [0, 'neutral'],
-            [tLook, 'thinking'],
-            [tStraight + 0.4, 'stern'],
+            [0, "neutral"],
+            [tLook, "thinking"],
+            [tStraight + 0.4, "stern"],
           ]),
           ...lookSwitch(t, [
-            [0, L('J', 1380, [990, 330])],
-            [tLook - 0.1, L('J', 1380, [1160, WT])],
+            [0, L("J", 1380, [990, 330])],
+            [tLook - 0.1, L("J", 1380, [1160, WT])],
           ]),
-          look: (t > tLook ? L('J', 1380, [1160, WT]).look : L('J', 1380, [990, 330]).look) + shake(t, tCurve + 0.3, 0.12, 1.4, 2),
+          look:
+            (t > tLook
+              ? L("J", 1380, [1160, WT]).look
+              : L("J", 1380, [990, 330]).look) +
+            shake(t, tCurve + 0.3, 0.12, 1.4, 2),
           lean: lerp(3, 11, ramp(t, tLook, tLook + 1)),
           tilt: lerp(0, 6, ramp(t, tLook, tLook + 1)),
           hf: jHand,
@@ -1191,7 +1440,9 @@ export const sh13 = (c: Ctx): SceneOut => {
     ],
     props: (
       <>
-        {placed && <LayoutPaperSheet x={1155} y={WT - 18} s={0.68} showGuides />}
+        {placed && (
+          <LayoutPaperSheet x={1155} y={WT - 18} s={0.68} showGuides />
+        )}
         <PaintPotsAndTools x={1520} y={WT - 4} />
       </>
     ),
@@ -1204,10 +1455,14 @@ export const sh14 = (c: Ctx): SceneOut => {
   const tJ1 = c.T(89, 1);
   const tJ2 = c.T(89, 2);
   const tJ3 = c.T(89, 3);
-  const tap = Math.max(0, Math.sin((t - tJ1) * 9)) * 10 * win(t, tJ1, tJ1 + 1.5, 0.2);
+  const tap =
+    Math.max(0, Math.sin((t - tJ1) * 9)) * 10 * win(t, tJ1, tJ1 + 1.5, 0.2);
   const u = clamp((t - tJ3 - 0.2) / 1.6);
-  const flourish: V2 = [1290 - u * 120 + Math.sin(u * Math.PI * 2) * 24, 470 - Math.sin(u * Math.PI) * 50 + Math.sin(u * Math.PI * 3) * 14];
-  const jHand = arm(t, restHand('J', 1380, true), [
+  const flourish: V2 = [
+    1290 - u * 120 + Math.sin(u * Math.PI * 2) * 24,
+    470 - Math.sin(u * Math.PI) * 50 + Math.sin(u * Math.PI * 3) * 14,
+  ];
+  const jHand = arm(t, restHand("J", 1380, true), [
     [0, [1300, WT - 14]],
     [tJ1 - 0.2, [1300, WT - 14]],
     [tJ1 + 0.1, [1190, WT - 22 - tap]],
@@ -1219,7 +1474,7 @@ export const sh14 = (c: Ctx): SceneOut => {
     [tJ3 + 2.3, [1290, WT - 14]],
   ]);
   return {
-    bg: 'workshop',
+    bg: "workshop",
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
@@ -1231,38 +1486,38 @@ export const sh14 = (c: Ctx): SceneOut => {
     actors: [
       live(
         {
-          id: 'N',
+          id: "N",
           x: 990,
           flip: false,
           ...ex<Expr>(t, [
-            [0, 'soft'],
-            [tJ2 + 1.0, 'neutral'],
-            [tJ3 + 1.6, 'soft'],
+            [0, "soft"],
+            [tJ2 + 1.0, "neutral"],
+            [tJ3 + 1.6, "soft"],
           ]),
           ...lookSwitch(t, [
-            [0, L('N', 990, [1380, 330])],
-            [tJ1 + 0.2, L('N', 990, [1190, WT])],
-            [tJ1 + 1.2, L('N', 990, [1380, 330])],
-            [tJ3 + 0.3, L('N', 990, [1250, 450])],
+            [0, L("N", 990, [1380, 330])],
+            [tJ1 + 0.2, L("N", 990, [1190, WT])],
+            [tJ1 + 1.2, L("N", 990, [1380, 330])],
+            [tJ3 + 0.3, L("N", 990, [1250, 450])],
           ]),
           tilt: nod(t, tJ3 + 1.8, 3),
           hr: [960, 700],
-          z: 'front',
+          z: "front",
         },
         t,
         8,
       ),
       live(
         {
-          id: 'J',
+          id: "J",
           x: 1380,
           flip: true,
-          expr: 'stern',
+          expr: "stern",
           ...lookSwitch(t, [
-            [0, L('J', 1380, [1190, WT])],
-            [tJ1 + 1.4, L('J', 1380, [990, 330])],
-            [tJ3 + 0.2, L('J', 1380, [1240, 460])],
-            [tJ3 + 1.9, L('J', 1380, [990, 330])],
+            [0, L("J", 1380, [1190, WT])],
+            [tJ1 + 1.4, L("J", 1380, [990, 330])],
+            [tJ3 + 0.2, L("J", 1380, [1240, 460])],
+            [tJ3 + 1.9, L("J", 1380, [990, 330])],
           ]),
           lean: 3 + 4 * win(t, tJ1, tJ1 + 1.5),
           hf: jHand,
@@ -1275,7 +1530,13 @@ export const sh14 = (c: Ctx): SceneOut => {
     props: (
       <>
         <LayoutPaperSheet x={1145} y={WT - 18} s={0.62} showGuides />
-        <SignboardV1 x={1355} y={WT - 22} s={0.46} ropes={false} paintProgress={0.85} />
+        <SignboardV1
+          x={1355}
+          y={WT - 22}
+          s={0.46}
+          ropes={false}
+          paintProgress={0.85}
+        />
         <PaintPotsAndTools x={1540} y={WT - 4} />
       </>
     ),

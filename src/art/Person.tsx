@@ -15,18 +15,21 @@ export type Expr =
   | 'soft'
   | 'thinking';
 
-type EP = { ba: number; bY: number; eye: number; mc: number; asym?: number };
+// ba: brow angle (+ = knit/angry), bY: brow height, eye: openness, mc: mouth curve (+ smile),
+// lid: upper-lid droop, ls: lid slant (+ inner corner low = anger, - outer low = sadness),
+// sq: lower-lid squint / cheek raise (genuine smile), wr: forehead wrinkle
+type EP = { ba: number; bY: number; eye: number; mc: number; asym?: number; lid: number; ls: number; sq: number; wr: number };
 const EXPR: Record<Expr, EP> = {
-  neutral: { ba: 0, bY: 0, eye: 1, mc: 0.05 },
-  stern: { ba: 0.65, bY: 1, eye: 0.84, mc: -0.25 },
-  angry: { ba: 0.95, bY: 2.5, eye: 0.74, mc: -0.55 },
-  sad: { ba: -0.82, bY: -1, eye: 0.72, mc: -0.65 },
-  worried: { ba: -0.6, bY: -3.5, eye: 1.04, mc: -0.3 },
-  smile: { ba: -0.12, bY: -1.2, eye: 0.84, mc: 0.82 },
-  bitter: { ba: 0.22, bY: 0, eye: 0.85, mc: -0.35, asym: 1 },
-  surprised: { ba: -0.2, bY: -8.5, eye: 1.25, mc: 0 },
-  soft: { ba: -0.38, bY: -1, eye: 0.9, mc: 0.32 },
-  thinking: { ba: 0.35, bY: -2, eye: 0.86, mc: -0.12, asym: 1 },
+  neutral: { ba: 0.05, bY: 0, eye: 1, mc: 0.1, lid: 0.14, ls: 0, sq: 0.05, wr: 0 },
+  stern: { ba: 0.85, bY: 2, eye: 0.9, mc: -0.35, lid: 0.3, ls: 0.55, sq: 0.12, wr: 0 },
+  angry: { ba: 1.15, bY: 3.5, eye: 0.86, mc: -0.7, lid: 0.36, ls: 0.95, sq: 0.18, wr: 0 },
+  sad: { ba: -1.0, bY: -2.5, eye: 0.82, mc: -0.75, lid: 0.36, ls: -0.8, sq: 0, wr: 0.7 },
+  worried: { ba: -0.8, bY: -5, eye: 1.04, mc: -0.4, lid: 0.08, ls: -0.5, sq: 0, wr: 1 },
+  smile: { ba: -0.15, bY: -2, eye: 0.9, mc: 1, lid: 0.12, ls: 0, sq: 0.5, wr: 0 },
+  bitter: { ba: 0.35, bY: 0.5, eye: 0.9, mc: -0.45, asym: 1, lid: 0.3, ls: 0.25, sq: 0.15, wr: 0 },
+  surprised: { ba: -0.3, bY: -10, eye: 1.28, mc: 0, lid: 0, ls: 0, sq: 0, wr: 1 },
+  soft: { ba: -0.45, bY: -1.5, eye: 0.95, mc: 0.5, lid: 0.2, ls: -0.2, sq: 0.3, wr: 0 },
+  thinking: { ba: 0.45, bY: -2.5, eye: 0.92, mc: -0.15, asym: 1, lid: 0.26, ls: 0.25, sq: 0.1, wr: 0.3 },
 };
 
 // J = Jalal Chacha (58), N = Nabil, T = Tania, P = Passerby, K1/K2 = Children, W = Woman Customer, V = Bazaar Vendor/Rickshaw Puller
@@ -323,6 +326,7 @@ export interface ActorSpec {
   dTilt?: number;
   dEmph?: number;
   anti?: number;
+  noShadow?: boolean; // standing on a ladder rung / raised surface: no ground contact shadow
 }
 
 const OUT = '#2b1d17';
@@ -390,7 +394,7 @@ const Hand: React.FC<{
   ang: number;
   skin: string;
   shadeC: string;
-  thumb: 1 | -1;
+  thumb: number;
   curl: number;
   paintFingers?: boolean;
   brush?: boolean;
@@ -581,6 +585,20 @@ const Arm: React.FC<{
       ang = (Math.atan2(0.5, 0.86 * dirX) * 180) / Math.PI;
     }
   }
+  // Wrist: a relaxed hand never continues a steep forearm line rigidly; it settles toward gravity
+  // (max ±38° away from the forearm) unless it is resting flat on a surface.
+  if (!flat) {
+    const fa = ang;
+    const down = 90;
+    let dlt = ((down - fa + 540) % 360) - 180;
+    const relax = brush || paper || notebook || phone || ruler ? 0.18 : 0.32;
+    dlt = clamp(dlt * relax, -38, 38);
+    ang = fa + dlt;
+  }
+  // Thumb side: continuous, anatomically consistent (thumb on the upper / outer edge of the hand),
+  // so a hand never flips to a backwards orientation when the forearm crosses the body.
+  const ar = (ang * Math.PI) / 180;
+  const thumbK = clamp((0.6 * side * Math.sin(ar) + 0.8 * Math.cos(ar)) * 2.2, -1, 1);
   const shirt = front ? d.shirt : shade(d.shirt, 0.22);
   const shirtDark = shade(shirt, 0.25);
   const skin = front ? d.skin : d.skinShade;
@@ -644,7 +662,7 @@ const Arm: React.FC<{
         ang={ang}
         skin={skin}
         shadeC={skinDark}
-        thumb={side}
+        thumb={thumbK}
         curl={curl}
         paintFingers={d.paintFingers}
         brush={brush}
@@ -768,16 +786,27 @@ function Head({
 
   const brow = (side: -1 | 1) => {
     const asym = ep.asym && side === 1 ? 1 : 0;
-    const lift = emph * 3.2;
-    const inner = -27 + ep.bY + ep.ba * 7 - asym * 3 - lift;
-    const outer = -27 + ep.bY - ep.ba * 5 - asym * 3 - lift;
-    const xi = side * 9 + hl;
-    const xo = side * 35 + hl;
-    const mid = Math.min(inner, outer) - 5;
+    const lift = emph * 3.4;
+    const inner = -28 + ep.bY + ep.ba * 9.5 - asym * 4 - lift;
+    const outer = -29 + ep.bY - ep.ba * 5.5 - asym * 4 - lift * 0.6;
+    const xi = side * 8 + hl;
+    const xo = side * 36 + hl;
+    const mid = Math.min(inner, outer) - 4.5 + Math.max(0, -ep.ba) * 1.5;
     const c = d.grey ? '#5c5854' : d.hair;
+    // tapered brow: thick at the inner head, thin at the tail
+    const w0 = 8.4;
     return (
       <g>
-        <path d={`M ${xi} ${inner} Q ${(xi + xo) / 2} ${mid} ${xo} ${outer}`} stroke={c} strokeWidth={7.4} fill="none" strokeLinecap="round" />
+        <path
+          d={`M ${xi} ${inner + w0 * 0.45} Q ${(xi + xo) / 2} ${mid + 2.6} ${xo} ${outer + 1} Q ${(xi + xo) / 2} ${mid - 3.2} ${xi} ${inner - w0 * 0.5} Z`}
+          fill={c}
+          stroke={c}
+          strokeWidth={2.4}
+          strokeLinejoin="round"
+        />
+        {ep.ba > 0.5 && (
+          <path d={`M ${side * 5 + hl} ${inner + 1} q ${side * -2} 5 ${side * -1} 10`} stroke={shade(d.skin, 0.35)} strokeWidth={1.8} fill="none" opacity={0.5 * clamp((ep.ba - 0.5) * 2)} strokeLinecap="round" />
+        )}
       </g>
     );
   };
@@ -785,10 +814,20 @@ function Head({
   const eye = (side: -1 | 1) => {
     const ex = side * 21 + hl;
     const iw = 11;
-    const ih = 8.7 * eyeOpen;
+    const ih = 8.9 * eyeOpen;
     const px = lk * 4.6;
     const py = lky * 3.2;
     const cid = `ec-${uid}-${side}`;
+    // upper lid: droop + slant (inner corner is toward the nose: -side direction)
+    const lidBase = -ih + 2 * ih * clamp(ep.lid * (1 - blink), 0, 0.9);
+    const slant = ep.ls * ih * 0.75 * (1 - blink);
+    const yIn = lidBase + Math.max(0, slant) - Math.max(0, -slant) * 0.25;
+    const yOut = lidBase + Math.max(0, -slant) - Math.max(0, slant) * 0.25;
+    const xIn = -side * (iw + 2);
+    const xOut = side * (iw + 2);
+    const sq = clamp(ep.sq + Math.max(0, ep.mc) * 0.15, 0, 0.7);
+    const loY = ih - 2 * ih * sq * 0.55;
+    const lidD = `M ${xIn} ${yIn} Q 0 ${Math.min(yIn, yOut) - ih * 0.18} ${xOut} ${yOut}`;
     return (
       <g transform={`translate(${ex} ${-3 + hy})`}>
         <clipPath id={cid}>
@@ -799,49 +838,100 @@ function Head({
           <circle cx={px} cy={py} r={6.2} fill={`url(#iris-${uid})`} />
           <circle cx={px} cy={py} r={2.7} fill="#0d0705" />
           <circle cx={px + 2.1} cy={py - 2.2} r={1.7} fill="#fff" opacity={0.9} />
-          <ellipse rx={iw} ry={ih} cy={-ih * 0.55} fill="#000" opacity={0.16} />
+          {/* upper lid skin */}
+          <path d={`${lidD} L ${xOut} ${-ih - 4} L ${xIn} ${-ih - 4} Z`} fill={d.skin} />
+          <path d={lidD} stroke="#000" strokeOpacity={0.16} strokeWidth={4} fill="none" />
+          {/* lower lid / cheek squint */}
+          {sq > 0.04 && <path d={`M ${-iw - 2} ${ih + 4} L ${-iw - 2} ${ih} Q 0 ${loY - ih * 0.6} ${iw + 2} ${ih} L ${iw + 2} ${ih + 4} Z`} fill={d.skin} />}
         </g>
-        <ellipse rx={iw} ry={Math.max(0.6, ih)} fill="none" stroke={OUT} strokeWidth={2.2} />
-        <path d={`M -12 ${-ih + 1.2} Q 0 ${-ih * 1.45 - 1.5} 12 ${-ih + 1.2}`} stroke={OUT} strokeWidth={3.4} fill="none" strokeLinecap="round" />
+        <ellipse rx={iw} ry={Math.max(0.6, ih)} fill="none" stroke={OUT} strokeWidth={1.6} opacity={0.55} />
+        {/* lash line follows the lid */}
+        <path d={lidD} stroke={OUT} strokeWidth={3.4} fill="none" strokeLinecap="round" />
+        {sq > 0.12 && (
+          <path d={`M ${-iw * 0.8} ${ih + 3.5} Q 0 ${ih + 3.5 - 4 * sq} ${iw * 0.8} ${ih + 3.5}`} stroke={shade(d.skin, 0.32)} strokeWidth={1.7} fill="none" opacity={0.7} strokeLinecap="round" />
+        )}
       </g>
     );
   };
 
+  // ---- mouth: a clean cartoon mouth (dark interior, thin outline, soft lower-lip shade; no red lip ring)
   const open = clamp(vis.open, 0, 1);
   const wide = clamp(vis.wide, -1, 1);
   const press = clamp(vis.press, 0, 1);
-  const hw = clamp(19 + mc * 2.2 + wide * 6.2 * Math.min(1, open * 2 + 0.2) - open * 1.2, 10.5, 28);
-  const cyc = 37 - mc * 6.5 + open * 1.6;
-  const upMid = 36 + mc * 4.5 - open * 2.4 + press * 0.6;
-  const loMid = upMid + 0.8 + open * 27 * (1 - 0.2 * Math.max(0, -wide));
-  const upCtl = 2 * upMid - cyc;
-  const loCtl = 2 * loMid - cyc;
-  const lipC = mixHex(d.skin, '#a23a38', 0.5);
-  const lipDark = shade(lipC, 0.3);
+  const female = d.hairStyle === 'bun' || d.hairStyle === 'saree';
+  const m0 = d.mustache ? 41 : 39.5;
+  const oh = open * 15.5 * (1 - press);
+  const hw = clamp(13.5 + mc * 2.6 + wide * 4.2 - Math.max(0, -wide) * open * 2 + open * 1.5, 7.5, 21);
+  const cornerY = m0 - mc * 4.2 + (ep.asym ? 0 : 0);
+  const asymY = ep.asym ? -2.5 : 0; // one corner pulled (bitter / thinking)
+  const topY = m0 - oh * 0.12 + mc * 1.2;
+  const botY = m0 + oh * 1.05 + mc * 2.2 + (oh > 0.5 ? 1 : 0);
   const mx = hl * 0.9;
   const mClip = `mclip-${uid}`;
-  const isOpen = open > 0.07;
-  const teethH = clamp(open * 16, 0, 10) * vis.teeth;
-
+  const isOpen = oh > 1.3;
+  const teethH = clamp(oh * 0.42, 0, 5.5) * vis.teeth;
+  const lipShade = female ? mixHex(d.skin, '#8f3f3c', 0.38) : shade(d.skin, 0.28);
+  const lineC = mixHex(OUT, d.skin, 0.12);
+  const shapeD = `M ${-hw} ${cornerY} C ${-hw * 0.5} ${topY} ${hw * 0.5} ${topY} ${hw} ${cornerY + asymY} C ${hw * 0.6} ${botY} ${-hw * 0.6} ${botY} ${-hw} ${cornerY} Z`;
+  const closedMid = m0 + mc * 4.2 + press * 0.4;
   const mouthEl = (
     <g transform={`translate(${mx} 0)`}>
       {isOpen ? (
         <g>
           <clipPath id={mClip}>
-            <path d={`M ${-hw} ${cyc} Q 0 ${upCtl} ${hw} ${cyc} Q 0 ${loCtl} ${-hw} ${cyc} Z`} />
+            <path d={shapeD} />
           </clipPath>
-          <path d={`M ${-hw} ${cyc} Q 0 ${upCtl} ${hw} ${cyc} Q 0 ${loCtl} ${-hw} ${cyc} Z`} fill="#3c1414" />
+          <path d={shapeD} fill="#4a1d1a" />
           <g clipPath={`url(#${mClip})`}>
-            {teethH > 0.6 && <rect x={-hw * 0.82} y={upMid - 6} width={hw * 1.64} height={teethH + 8} rx={3} fill="#efe8d8" />}
-            {vis.tongue > 0.1 && <ellipse cx={0} cy={loMid - 3.5} rx={hw * 0.55} ry={3 + open * 6 * vis.tongue} fill="#b4524f" />}
+            {teethH > 0.6 && <rect x={-hw} y={topY - 4} width={hw * 2} height={teethH + 4} fill="#f2ebdd" />}
+            {oh > 5 && <ellipse cx={0} cy={botY + 1} rx={hw * 0.62} ry={2 + oh * 0.28 * (0.4 + vis.tongue)} fill="#a8504a" />}
           </g>
-          <path d={`M ${-hw} ${cyc} Q 0 ${upCtl - 1.2} ${hw} ${cyc}`} stroke={lipDark} strokeWidth={4.2} fill="none" strokeLinecap="round" />
-          <path d={`M ${-hw + 1} ${cyc} Q 0 ${loCtl + 1.6} ${hw - 1} ${cyc}`} stroke={lipC} strokeWidth={6} fill="none" strokeLinecap="round" />
+          <path d={shapeD} fill="none" stroke={lineC} strokeWidth={2.3} strokeLinejoin="round" />
+          {/* soft lower lip volume */}
+          <path d={`M ${-hw * 0.55} ${botY + 4.5} Q 0 ${botY + 8} ${hw * 0.55} ${botY + 4.5}`} stroke={lipShade} strokeWidth={2.4} fill="none" opacity={0.55} strokeLinecap="round" />
         </g>
       ) : (
         <g>
-          <path d={`M ${-hw} ${cyc} Q 0 ${upCtl + 0.8} ${hw} ${cyc} Q 0 ${upCtl + 9} ${-hw} ${cyc} Z`} fill={lipC} opacity={0.88} />
-          <path d={`M ${-hw} ${cyc} Q 0 ${upCtl + 1.2 + press * 0.6} ${hw} ${cyc}`} stroke={OUT} strokeWidth={2.9 + press * 0.5} fill="none" strokeLinecap="round" />
+          <path
+            d={`M ${-hw} ${cornerY} Q 0 ${closedMid + oh * 0.5} ${hw} ${cornerY + asymY}`}
+            stroke={lineC}
+            strokeWidth={2.6 + press * 0.6}
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path d={`M ${-hw * 0.5} ${closedMid + 6} Q 0 ${closedMid + 8.5} ${hw * 0.5} ${closedMid + 6}`} stroke={lipShade} strokeWidth={2.2} fill="none" opacity={female ? 0.6 : 0.4} strokeLinecap="round" />
+        </g>
+      )}
+      {/* smile corners / frown corners */}
+      {mc > 0.35 && (
+        <g stroke={shade(d.skin, 0.35)} strokeWidth={1.7} fill="none" opacity={0.55 * clamp((mc - 0.35) * 2)} strokeLinecap="round">
+          <path d={`M ${-hw - 2} ${cornerY - 3} q -3 3 -1 6`} />
+          <path d={`M ${hw + 2} ${cornerY - 3 + asymY} q 3 3 1 6`} />
+        </g>
+      )}
+    </g>
+  );
+
+  // cheeks (raised + faint warmth in a smile), forehead lines for worry / surprise
+  const cheekK = clamp(ep.sq * 1.6 + Math.max(0, mc) * 0.4, 0, 1);
+  const faceExtras = (
+    <g pointerEvents="none">
+      {cheekK > 0.05 && (
+        <g opacity={0.22 * cheekK}>
+          <ellipse cx={-29 + hl * 0.6} cy={22} rx={10} ry={6} fill={female ? '#d86a5e' : '#c9654f'} />
+          <ellipse cx={29 + hl * 0.6} cy={22} rx={10} ry={6} fill={female ? '#d86a5e' : '#c9654f'} />
+        </g>
+      )}
+      {(ep.wr > 0.05 || d.grey) && (
+        <g stroke={shade(d.skin, 0.33)} strokeWidth={1.6} fill="none" strokeLinecap="round" opacity={clamp(ep.wr * 0.6 + (d.grey ? 0.18 : 0))}>
+          <path d={`M ${-18 + hl * 0.4} -44 Q ${hl * 0.4} ${-48 - ep.wr * 2} ${18 + hl * 0.4} -44`} />
+          <path d={`M ${-13 + hl * 0.4} -37 Q ${hl * 0.4} ${-40 - ep.wr * 2} ${13 + hl * 0.4} -37`} />
+        </g>
+      )}
+      {mc > 0.4 && (
+        <g stroke={shade(d.skin, 0.3)} strokeWidth={1.5} fill="none" opacity={0.35 * clamp((mc - 0.4) * 2)} strokeLinecap="round">
+          <path d={`M ${-16 + hl} 24 q -6 9 -4 17`} />
+          <path d={`M ${16 + hl} 24 q 6 9 4 17`} />
         </g>
       )}
     </g>
@@ -920,6 +1010,7 @@ function Head({
         </g>
       )}
       <g transform={`translate(0 ${hairDy}) rotate(${hairRot} 0 -10)`}>{hairFront}</g>
+      {faceExtras}
       {brow(-1)}
       {brow(1)}
       {eye(-1)}
@@ -978,6 +1069,10 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
     eye: lerp(e1.eye, e2.eye, k),
     mc: lerp(e1.mc, e2.mc, k),
     asym: k > 0.5 ? e2.asym : e1.asym,
+    lid: lerp(e1.lid, e2.lid, k),
+    ls: lerp(e1.ls, e2.ls, k),
+    sq: lerp(e1.sq, e2.sq, k),
+    wr: lerp(e1.wr, e2.wr, k),
   };
 
   const cyc = (t * 0.29 + seed * 0.137) % 1;
@@ -1423,7 +1518,7 @@ export const Person: React.FC<{ a: ActorSpec; t: number; instanceId?: string }> 
     <g transform={`translate(${a.x} ${y}) scale(${flip * s} ${s})`} opacity={opacity}>
       {part !== 'arms' && defs}
       <g transform={`translate(0 ${bob})`}>
-        {part !== 'arms' && shadow}
+        {part !== 'arms' && !a.noShadow && shadow}
         {part !== 'arms' && <g transform={`translate(${hipSway} 0)`}>{legs}</g>}
         <g
           transform={`translate(0 ${SLACK + hipDrop}) translate(0 ${HIP_Y}) scale(${sxsc} ${sysc}) translate(0 ${-HIP_Y}) rotate(${lean} 0 ${HIP_Y})`}

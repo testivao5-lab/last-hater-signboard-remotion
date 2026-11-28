@@ -569,3 +569,46 @@ export const DigitalFlexBanner: React.FC<{ x: number; y: number; s?: number }> =
     <rect x={88} y={-40} width={16} height={80} rx={6} fill="#cfd8de" stroke={OUT} strokeWidth={2.8} />
   </g>
 );
+
+/** Bamboo ladder (মই) leaning on a wall. Foot on the ground at (footX, footY), top resting at (topX, topY). */
+export const BambooLadder: React.FC<{ footX: number; footY: number; topX: number; topY: number; rung: number; s?: number }> = ({
+  footX,
+  footY,
+  topX,
+  topY,
+  rung,
+  s = 0.376,
+}) => {
+  const half = 74 * s; // rail half-spacing (≈ 0.36 m at this depth)
+  const n = Math.floor((footY - 12 - topY) / rung);
+  const at = (y: number) => footX + ((topX - footX) * (footY - y)) / (footY - topY);
+  const railW = 9 * s + 2;
+  return (
+    <g>
+      {/* contact shadow + soft shadow of the ladder on the wall */}
+      <ellipse cx={footX} cy={footY + 2} rx={half + 14} ry={5} fill="#000" opacity={0.22} />
+      <path d={`M ${footX - half + 10} ${footY - 6} L ${topX - half + 12} ${topY + 6} L ${topX + half + 12} ${topY + 6} L ${footX + half + 10} ${footY - 6} Z`} fill="#000" opacity={0.07} />
+      {[-1, 1].map((k) => (
+        <g key={k}>
+          <line x1={footX + k * half} y1={footY} x2={topX + k * half} y2={topY - 8} stroke={OUT} strokeWidth={railW + 3} strokeLinecap="round" />
+          <line x1={footX + k * half} y1={footY} x2={topX + k * half} y2={topY - 8} stroke="#b8945a" strokeWidth={railW} strokeLinecap="round" />
+          {/* bamboo nodes */}
+          {Array.from({ length: 5 }).map((_, i) => {
+            const y = footY - ((i + 0.5) / 5) * (footY - topY);
+            return <line key={i} x1={at(y) + k * half - railW / 2} y1={y} x2={at(y) + k * half + railW / 2} y2={y} stroke="#7d6236" strokeWidth={1.6} />;
+          })}
+        </g>
+      ))}
+      {Array.from({ length: n }).map((_, i) => {
+        const y = footY - 12 - (i + 1) * rung;
+        const x = at(y);
+        return (
+          <g key={i}>
+            <line x1={x - half} y1={y} x2={x + half} y2={y} stroke={OUT} strokeWidth={railW + 1} strokeLinecap="round" />
+            <line x1={x - half} y1={y} x2={x + half} y2={y} stroke="#a7834c" strokeWidth={railW - 2} strokeLinecap="round" />
+          </g>
+        );
+      })}
+    </g>
+  );
+};

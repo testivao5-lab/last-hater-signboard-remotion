@@ -14,7 +14,7 @@ import { clamp, rng, V2 } from './lib/anim';
 import { SceneOut, makeCtx, headroom, clampCam, sideroom, WORKTABLE_Y } from './scenes/kit';
 import { SCENES } from './scenes';
 import { smoothEmotion } from './lib/emotion';
-import { LightLayer, RimDefs, ShadeLayer, Texture, TextureDefs, rigFor } from './art/Lighting';
+import { LightLayer, RimDefs, ShadeLayer, Texture, TextureDefs, WorldLight, rigFor } from './art/Lighting';
 
 export { Texture, TextureDefs };
 export const PRE_DISSOLVE_FRAMES = 10;
@@ -40,7 +40,6 @@ const AtmosphereMotes: React.FC<{ t: number; warm: boolean; id: number }> = ({ t
           <stop offset="1" stopColor="#000" stopOpacity={0.26} />
         </linearGradient>
       </defs>
-      <rect width={WIDTH} height={HEIGHT} fill={`url(#bloom${id})`} />
       <rect width={WIDTH} height={HEIGHT} fill={`url(#fall${id})`} />
       {motes.map((m, i) => (
         <circle
@@ -102,7 +101,10 @@ export const SingleScenePass: React.FC<{
     const m = maskOf(a);
     return m.front || m.rear;
   };
+  const midY = out.midY ?? 690;
   const back = actors.filter((a) => a.z !== 'front');
+  const backFar = out.mid ? back.filter((a) => (a.y ?? 930) < midY) : [];
+  const backNear = out.mid ? back.filter((a) => (a.y ?? 930) >= midY) : back;
   const front = actors.filter((a) => a.z === 'front');
   const over = back.filter(armsOver);
   const warm = parseInt(pal.tint.slice(1, 3), 16) >= parseInt(pal.tint.slice(5, 7), 16);
@@ -137,12 +139,18 @@ export const SingleScenePass: React.FC<{
       >
         <g filter={`url(#dof${i})`}>
           {out.bg === 'workshop' && <WorkshopEnv pal={pal} t={tg} sid={sid} {...envProps} />}
-          {out.bg === 'bazaar' && <BazaarLaneEnv pal={pal} t={tg} sid={sid} {...envProps} />}
+          {out.bg === 'bazaar' && <BazaarLaneEnv pal={pal} t={tg} sid={sid} {...envProps} shopDX={out.shopDX ?? 0} />}
           {out.bg === 'bookshop' && <BookshopInteriorEnv pal={pal} t={tg} sid={sid} />}
           {out.bg === 'courtyard' && <NightCourtyardEnv pal={pal} t={tg} sid={sid} />}
         </g>
         {out.bgFront}
-        {back.map((a, k) => (
+        {backFar.map((a, k) => (
+          <g key={`bf${k}${a.id}`} filter={`url(#rim${i})`}>
+            <Actor a={a} t={tg} g={g} instanceId={`${sid}-${a.id}-all`} light={rig.dir} />
+          </g>
+        ))}
+        {out.mid}
+        {backNear.map((a, k) => (
           <g key={`b${k}${a.id}`} filter={`url(#rim${i})`}>
             <Actor
               a={armsOver(a) ? { ...a, armsMask: maskOf(a) } : a}
@@ -178,6 +186,7 @@ export const SingleScenePass: React.FC<{
           </g>
         ))}
         {out.front}
+        <WorldLight id={i} t={tg} rig={rig} />
       </g>
 
       <ShadeLayer id={i} rig={rig} t={tg} />

@@ -336,8 +336,19 @@ if (ne) {
   }
 }
 
-/* ---------- safety limiter (never louder than −24 dBFS) ---------- */
-const ceil = dB(-24);
+/* ---------- master: −4.5 dB trim + gentle high-cut (~5.5 kHz) so nothing is sharp/annoying ---------- */
+{
+  const trim = dB(-4.5);
+  const a = Math.exp((-2 * Math.PI * 5500) / SR);
+  let z = 0;
+  for (let i = 0; i < N; i++) {
+    z = (1 - a) * mix[i] + a * z;
+    mix[i] = z * trim;
+  }
+}
+
+/* ---------- safety limiter (never louder than −28 dBFS) ---------- */
+const ceil = dB(-28);
 for (let i = 0; i < N; i++) {
   const v = mix[i];
   if (Math.abs(v) > ceil) mix[i] = Math.sign(v) * (ceil + (Math.abs(v) - ceil) * 0.1);

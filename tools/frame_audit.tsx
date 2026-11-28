@@ -8,7 +8,7 @@
 // Build+run: npx esbuild tools/frame_audit.tsx --bundle --platform=node --jsx=automatic \
 //              --outfile=/tmp/frame_audit.cjs --log-level=warning && node /tmp/frame_audit.cjs
 import { SCENES } from '../src/scenes';
-import { makeCtx, headroom, clampCam, sideroom, headX } from '../src/scenes/kit';
+import { makeCtx, headroom, clampCam, sideroom, headX, SIGN_BOX, SHELF_BOX, PLAQUE_BOX } from '../src/scenes/kit';
 import { FPS, SCENE_COUNT, sceneDur, sceneStart } from '../src/lib/story';
 import { CHARS } from '../src/art/Person';
 import type { ActorSpec } from '../src/art/Person';
@@ -86,6 +86,24 @@ for (let i = 0; i < SCENE_COUNT; i++) {
         mark(key + hn + 'hh', headVisible && dd < 95 * s, i, 'handhead', `${a.id}.${hn}`, t, `d ${dd.toFixed(0)}`);
       }
       if (a.walk == null && bodyInX && headVisible) vis.push({ a, s });
+      // signhead: a head touching / sitting under / covering a wall sign (tangent or overlap)
+      {
+        const boxes = out.signBoxes ?? (out.bg === 'workshop' ? [SHELF_BOX, PLAQUE_BOX] : []);
+        const hx = headX(a);
+        const Rw = 96 * s;
+        for (const [bi, b] of boxes.entries()) {
+          const [bx0, by0] = scr(b.x0, b.y0);
+          const [bx1, by1] = scr(b.x1, b.y1);
+          const vw = Math.max(0, Math.min(bx1, 1920) - Math.max(bx0, 0));
+          const vh = Math.max(0, Math.min(by1, 1080) - Math.max(by0, 0));
+          const visA = (vw * vh) / Math.max(1, (bx1 - bx0) * (by1 - by0));
+          const m = 34;
+          const ox = Math.min(hx + Rw + m, b.x1) - Math.max(hx - Rw - m, b.x0);
+          const top = hc - Rw;
+          const bad = y > 700 && visA > 0.25 && headVisible && ox > 0 && top < b.y1 + 48 && hc + Rw > b.y0;
+          mark(key + 'sg' + bi, bad, i, 'signhead', a.id, t, `box${bi} ox ${ox.toFixed(0)} gap ${(top - b.y1).toFixed(0)}`);
+        }
+      }
     }
     for (let p = 0; p < vis.length; p++)
       for (let q = p + 1; q < vis.length; q++) {
@@ -102,7 +120,7 @@ for (let i = 0; i < SCENE_COUNT; i++) {
     delete open[k];
   }
 }
-const minDur: Record<string, number> = { sliver: 0.5, topcut: 0.3, headless: 2.5, overlap: 0.3, empty: 6, handhead: 0.6, bodystrip: 0.4 };
+const minDur: Record<string, number> = { sliver: 0.5, topcut: 0.3, headless: 2.5, overlap: 0.3, empty: 6, handhead: 0.6, bodystrip: 0.4, signhead: 0.4 };
 const rep = runs.filter((r) => r.t1 - r.t0 >= minDur[r.kind]).sort((a, b) => a.shot - b.shot || a.t0 - b.t0);
 for (const r of rep)
   console.log(`SH${String(r.shot + 1).padStart(2, '0')} ${r.kind.padEnd(8)} ${r.who.padEnd(6)} ${r.t0.toFixed(1)}-${r.t1.toFixed(1)}s (f${Math.round((sceneStart(r.shot) + r.t0) * FPS)}) ${r.info} cam@${r.cam ?? ''}`);

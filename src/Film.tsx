@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { FPS, SCENE_COUNT, sceneDur, sceneStart } from './lib/story';
 import { SingleScenePass, Texture, TextureDefs, PRE_DISSOLVE_FRAMES } from './FilmView';
+import { Subtitles } from './Subtitles';
 
 const PRE = PRE_DISSOLVE_FRAMES;
 
@@ -37,6 +38,7 @@ export const Film: React.FC<{ audio?: boolean }> = ({ audio = true }) => {
           </Sequence>
         );
       })}
+      <Subtitles />
     </AbsoluteFill>
   );
 };

@@ -11,7 +11,7 @@ import {
 } from './art/Envs';
 import { FPS, HEIGHT, WIDTH, SCENE_COUNT, sceneDur, sceneEnd, sceneStart, activeSubtitle } from './lib/story';
 import { clamp, rng, V2 } from './lib/anim';
-import { SceneOut, makeCtx, headroom, WORKTABLE_Y } from './scenes/kit';
+import { SceneOut, makeCtx, headroom, clampCam, sideroom, WORKTABLE_Y } from './scenes/kit';
 import { SCENES } from './scenes';
 import { smoothEmotion } from './lib/emotion';
 import { LightLayer, RimDefs, ShadeLayer, Texture, TextureDefs, rigFor } from './art/Lighting';
@@ -76,10 +76,11 @@ export const SingleScenePass: React.FC<{
     return { ...a, expr: sm.expr, expr2: sm.expr2, exprK: sm.exprK };
   });
 
-  const [cx0, cy0, z0] = out.cam;
   const prog = clamp((g - s0) / Math.max(0.1, sceneDur(i)));
-  const zp = z0 * (1 + 0.025 * prog * prog * (3 - 2 * prog));
-  const [cxg, cyg, z] = headroom([cx0, cy0, zp], actors);
+  const zMul = 1 + 0.025 * prog * prog * (3 - 2 * prog);
+  const [cx0, cy0, z0] = sideroom(out.cam, actors, zMul);
+  const zp = z0 * zMul;
+  const [cxg, cyg, z] = clampCam(headroom([cx0, cy0, zp], actors));
   const pal = out.pal ?? PAL.morning;
   const tg = g;
   const cx = cxg + Math.sin(tg * 0.85 + i) * 1.4;

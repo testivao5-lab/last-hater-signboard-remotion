@@ -42,9 +42,9 @@ export const sh28 = (c: Ctx): SceneOut => {
     pal: PAL.morning,
     worktable: true,
     cam: cutCam(c, [
-      [0, [1285, 575, 2.65], [1310, 565, 2.85]],
-      [tBig, [1260, 590, 3.0], [1310, 590, 3.0]],
-      [tSub, [1290, 610, 3.1], [1300, 610, 3.2]],
+      [0, [1200, 470, 1.8], [1215, 466, 1.9]],
+      [tBig, [1265, 588, 2.9], [1305, 588, 2.95]],
+      [tSub, [1330, 495, 2.25], [1335, 490, 2.35]],
       [tAskN, [1210, 455, 1.78], [1220, 450, 1.85]],
       [tJ, [1360, 440, 2.3], [1355, 436, 2.4]],
       [tN - 0.2, [1010, 445, 2.15], [1015, 440, 2.25]],
@@ -188,14 +188,14 @@ export const sh30 = (c: Ctx): SceneOut => {
   const signY = lerp(205, SIGN_MOUNT_POS[1], hang);
   const holding = t < 2.6;
   const jw = walkKeys(t, [
-    [0, 860],
-    [tCross - 0.2, 860],
+    [0, 790],
+    [tCross - 0.2, 790],
     [tCross + 2.4, 640],
     [99, 640],
   ]);
   const nw = walkKeys(t, [
-    [0, 1330],
-    [tCross, 1330],
+    [0, 1410],
+    [tCross, 1410],
     [tCross + 2.8, 790],
     [99, 790],
   ]);
@@ -219,8 +219,8 @@ export const sh30 = (c: Ctx): SceneOut => {
           flip: jw.moving ? true : false,
           expr: holding ? 'neutral' : 'thinking',
           ...(jw.moving ? { look: 0.3, lookY: -0.2 } : t > tJ - 0.2 ? L('J', 640, [790, 330]) : L('J', jw.x, SIGN)),
-          hf: holding ? [918, signY + 62] : null,
-          hr: holding ? [905, signY + 20] : null,
+          hf: holding ? [912, signY + 48] : null,
+          hr: holding ? [902, signY + 12] : null,
           tilt: holding ? -5 : -3,
           z: 'front',
         },
@@ -238,8 +238,8 @@ export const sh30 = (c: Ctx): SceneOut => {
           expr: 'thinking',
           ...(nw.moving ? { look: 0.2, lookY: -0.2 } : L('N', nw.x, SIGN)),
           tilt: holding ? -5 : -6 + Math.sin(t * 0.8) * 1.5,
-          hf: holding ? [1285, signY + 62] : null,
-          hr: holding ? [1300, signY + 20] : null,
+          hf: holding ? [1288, signY + 48] : null,
+          hr: holding ? [1298, signY + 12] : null,
           z: 'front',
         },
         t,
@@ -265,7 +265,7 @@ export const sh31 = (c: Ctx): SceneOut => {
     bgProps: { openShutter: true, dusk: true },
     cam: cutCam(c, [
       [0, [820, 445, 1.95], [835, 440, 2.08]],
-      [tN2 + 0.6, [1100, 265, 2.55], [1100, 270, 2.7]],
+      [tN2 + 0.6, [945, 300, 2.25], [950, 305, 2.35]],
       [tIrk, [700, 430, 2.4], [700, 434, 2.55]],
       [tQuiet + 0.5, [740, 445, 2.0], [745, 440, 2.1]],
     ]),
@@ -637,8 +637,8 @@ export const sh35 = (c: Ctx): SceneOut => {
   const tLeave = c.T(293, 0);
   const shots = [tPhoto + 0.8, tPhoto + 1.9, tPhoto + 2.6];
   const jw = walkKeys(t, [
-    [0, 920],
-    [tLeave + 0.4, 920],
+    [0, 1010],
+    [tLeave + 0.4, 1010],
     [tLeave + 3.2, 480],
     [99, 480],
   ]);
@@ -649,7 +649,7 @@ export const sh35 = (c: Ctx): SceneOut => {
     cam: cutCam(c, [
       [0, [960, 520, 1.08], [1000, 515, 1.16]],
       [tKids, [760, 470, 1.8], [780, 466, 1.9]],
-      [tMat, [1380, 620, 1.9], [1360, 615, 2.0]],
+      [tMat, [1395, 730, 2.6], [1388, 726, 2.7]],
       [tMat + 1.8, [760, 480, 1.9], [770, 476, 2.0]],
       [tPhoto, [480, 450, 1.8], [490, 446, 1.9]],
       [tLeave, [760, 500, 1.3], [700, 500, 1.36]],
@@ -747,10 +747,10 @@ export const sh35 = (c: Ctx): SceneOut => {
           ...(jw.moving
             ? { look: -0.5, lookY: 0.05 }
             : lookSwitch(t, [
-                [0, L('J', 920, [1300, 800])],
-                [tKids, L('J', 920, [770, 600])],
-                [tMat, L('J', 920, [1300, 800])],
-                [tPhoto, L('J', 920, [380, 330])],
+                [0, L('J', 1010, [1300, 800])],
+                [tKids, L('J', 1010, [770, 600])],
+                [tMat, L('J', 1010, [1300, 800])],
+                [tPhoto, L('J', 1010, [380, 330])],
               ])),
           tilt: nods(t, [tMat + 1.0, tPhoto + 1.2], 4),
           brush: true,
@@ -819,7 +819,7 @@ export const sh36 = (c: Ctx): SceneOut => {
             [tN2 - 0.2, L('N', 820, [jw.x, 330])],
           ]),
           lean: 3 + 3 * fidget,
-          hf: fidget > 0.5 ? [800, 395] : null, // rubs the back of his neck
+          hr: arm(t, restHand('N', 820, false, true), [[0, null], [tHes + 0.1, null], [tHes + 0.5, [770, 430]], [tN2 - 0.1, [774, 426]], [tN2 + 0.35, null]]), // rubs the back of his neck
           z: 'front',
         },
         t,
@@ -1013,7 +1013,7 @@ export const sh38 = (c: Ctx): SceneOut => {
       [tDip, [1100, 420, 1.7], [1100, 416, 1.78]],
       [tCorner, [985, 300, 3.0], [985, 302, 3.1]],
       [nPrep, [1220, 300, 3.0], [1225, 302, 3.1]],
-      [tBoth, [1100, 290, 2.3], [1100, 300, 2.0]],
+      [tBoth, [1100, 300, 2.14], [1100, 315, 1.92]],
       [tFeel, [1060, 420, 1.5], [1060, 440, 1.3]],
     ]),
     bgFront: <BazaarLife g={g} density={1} />,
@@ -1232,8 +1232,8 @@ export const sh39 = (c: Ctx): SceneOut => {
     bgProps: { openShutter: false },
     cam: cutCam(c, [
       [0, [1100, 380, 1.5], [1100, 370, 1.58]],
-      [tOld, [1100, 245, 2.6], [1100, 248, 2.7]],
-      [tNow, [1100, 290, 2.8], [1100, 288, 2.9]],
+      [tOld, [1100, 300, 1.9], [1100, 296, 2.0]],
+      [tNow, [1110, 300, 2.25], [1110, 296, 2.32]],
       [tTag + 1.2, [1100, 350, 1.8], [1100, 340, 1.9]],
     ]),
     bgFront: <BazaarLife g={g} density={1} />,

@@ -23,11 +23,14 @@ export function camSeq(t: number, shots: Shot[], totalDur?: number): Cam {
     if (t < t0 + dur || last) {
       const p = easeInOut(clamp((t - t0) / dur));
       const b = s.b ?? s.a;
-      return [
+      const out: Cam = [
         s.a[0] + (b[0] - s.a[0]) * p,
         s.a[1] + (b[1] - s.a[1]) * p,
         s.a[2] + (b[2] - s.a[2]) * p,
       ];
+      // remember the move this frame belongs to, so composition fixes can be planned per move
+      (out as CamWithSeg).seg = { a: s.a, b, p };
+      return out;
     }
     t0 += dur;
   }
@@ -42,15 +45,90 @@ export function headroom(cam: Cam, actors: ActorSpec[]): Cam {
   for (const a of actors) {
     const d = CHARS[a.id];
     const s = (a.scale ?? 1) * d.height;
-    const headTop = (a.y ?? 930) + (a.sit ?? 0) - 686 * s;
+    const headTop = (a.y ?? 930) + (a.sit ?? 0) - 700 * s;
     const eyesOut = headTop + 125 * s;
-    const inView = clamp((half - 30 - Math.abs(a.x - cx)) / 120);
+    const inView = clamp((half - 30 - Math.abs(headX(a) - cx)) / 120);
     const solid = clamp(((a.op ?? 1) - 0.2) / 0.5);
     const notMacro = clamp((eyesOut - topY) / 40);
-    const need = Math.max(0, topY - (headTop - 14));
+    const need = Math.max(0, topY - (headTop - 22));
     shift = Math.max(shift, need * inView * solid * notMacro);
   }
   return [cx, cy - shift, z];
+}
+
+/** world x of an actor's head centre (upper body pivots at the hip when leaning) */
+export const headX = (a: ActorSpec): number =>
+  a.x + (a.flip ? -1 : 1) * Math.sin(((a.lean ?? 0) * Math.PI) / 180) * 314 * (a.scale ?? 1) * (CHARS[a.id]?.height ?? 1);
+
+export type CamWithSeg = Cam & { seg?: { a: Cam; b: Cam; p: number } };
+
+/** Side-edge composition rule: never slice a head at the left/right frame edge.
+ *  For each standing, visible actor whose head would be partially cut, the camera is nudged
+ *  either to include the whole head or to drop it out of frame — whichever is cheaper.
+ *  The nudge is planned at both ends of the current camera move and interpolated, so it is
+ *  continuous within a move (no jumps during pans). */
+function sideShift(cam: Cam, actors: ActorSpec[]): number {
+  const z = Math.max(1.012, cam[2]);
+  const half = 960 / z;
+  const lo = half + 3;
+  const hi = 1920 - half - 3;
+  const cx0 = cam[0];
+  const cx = clamp(cx0, lo, hi); // plan in the space the camera can really reach
+  const heads = actors
+    .filter((a) => (a.op ?? 1) > 0.5 && (a.walk == null || (a.walkBlend ?? 1) < 0.3))
+    .map((a) => {
+      const r = 96 * (a.scale ?? 1) * (CHARS[a.id]?.height ?? 1) + 10 / z;
+      const hx = headX(a);
+      return { l: hx - r, r: hx + r, w: 2 * r };
+    });
+  const badness = (sh: number) => {
+    const c = clamp(cx + sh, lo, hi);
+    const vl = c - half;
+    const vr = c + half;
+    let b = 0;
+    for (const h of heads) {
+      const vis = Math.max(0, Math.min(h.r, vr) - Math.max(h.l, vl)) / h.w;
+      if (vis > 0.02 && vis < 0.98) b += Math.min(vis, 1 - vis) * 4 + 0.2;
+    }
+    return b + Math.abs(sh) / half;
+  };
+  const lim = half * 0.32;
+  const cands = [0];
+  for (const h of heads) {
+    const m = 6 / z;
+    cands.push(h.l - (cx - half) - m, h.r - (cx - half) + m, h.r - (cx + half) + m, h.l - (cx + half) - m);
+  }
+  let best = 0;
+  let bestB = badness(0);
+  for (const c of cands) {
+    if (Math.abs(c) > lim) continue;
+    const b = badness(c);
+    if (b < bestB - 1e-6) {
+      bestB = b;
+      best = c;
+    }
+  }
+  return clamp(cx + best, lo, hi) - cx0;
+}
+
+export function sideroom(cam: CamWithSeg, actors: ActorSpec[], zMul = 1): Cam {
+  const seg = cam.seg;
+  const zed = (c: Cam): Cam => [c[0], c[1], c[2] * zMul];
+  let sh: number;
+  if (seg && Math.abs(seg.a[0] - seg.b[0]) + Math.abs(seg.a[2] - seg.b[2]) * 400 > 1) {
+    sh = lerpN(sideShift(zed(seg.a), actors), sideShift(zed(seg.b), actors), seg.p);
+  } else sh = sideShift(zed(cam), actors);
+  return [cam[0] + sh, cam[1], cam[2]];
+}
+const lerpN = (a: number, b: number, p: number) => a + (b - a) * p;
+
+/** keep the virtual camera inside the 1920×1080 world (no empty bands at the frame edges) */
+export function clampCam(cam: Cam): Cam {
+  const [cx, cy] = cam;
+  const z = Math.max(1.012, cam[2]); // tiny overscan hides handheld drift/roll at the borders
+  const hw = 960 / z + 3;
+  const hh = 540 / z + 3;
+  return [clamp(cx, hw, 1920 - hw), clamp(cy, hh, 1080 - hh), z];
 }
 
 export interface SceneOut {

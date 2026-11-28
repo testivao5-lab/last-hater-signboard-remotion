@@ -34,23 +34,23 @@ export const sh01 = (c: Ctx): SceneOut => {
   ]);
   // Jalal: painting the lower border → steps back → admires
   const jw = walkKeys(t, [
-    [0, 1000],
-    [10.6, 1000],
+    [0, 925],
+    [10.6, 925],
     [12.4, 880],
     [99, 880],
   ]);
   const jFlip = jw.moving ? true : false;
   const painting = t < 9.6;
   const hf = arm(t, restHand('J', jw.x, jFlip), [
-    [0, strokeHand(t, [1075, 322], 80, 0.5)],
-    [9.4, strokeHand(t, [1075, 322], 80, 0.5)],
+    [0, strokeHand(t, [1070, 300], 70, 0.5)],
+    [9.4, strokeHand(t, [1070, 300], 70, 0.5)],
     [10.2, null],
     [tLook + 2.6, null],
     [tLook + 3.2, [960, 575]],
     [99, [960, 575]],
   ]);
   const jLook = lookSwitch(t, [
-    [0, L('J', 1000, [1075, 322])],
+    [0, L('J', 925, [1070, 300])],
     [10.4, { look: -0.5, lookY: 0.1 }],
     [12.6, L('J', 880, SIGN)],
     [tLook - 0.3, L('J', 880, [1050, 260])],
@@ -433,16 +433,16 @@ export const sh06 = (c: Ctx): SceneOut => {
   const jw = walkKeys(t, [
     [0, 1360],
     [tPots + 0.6, 1360],
-    [tBrush + 1.6, 900],
-    [tSelf + 0.3, 900],
+    [tBrush + 1.6, 965],
+    [tSelf + 0.3, 965],
     [tSelf + 2.8, 1300],
     [99, 1300],
   ]);
   const atTable = !jw.moving && jw.x > 1200;
-  const atRack = !jw.moving && jw.x < 1000;
+  const atRack = !jw.moving && jw.x < 1050;
   const hf = atTable ? wipeHand(t, [1268, WT - 12], 52, 1.9) : null;
   const hr = atRack
-    ? arm(t, restHand('J', 900, true, true), [
+    ? arm(t, restHand('J', 965, true, true), [
         [tBrush + 1.6, null],
         [tBrush + 2.3, [842, 300]],
         [tFather + 0.6, [818, 302]],
@@ -454,7 +454,7 @@ export const sh06 = (c: Ctx): SceneOut => {
       : null;
   const look = atRack
     ? lookSwitch(t, [
-        [tBrush + 1.4, L('J', 900, [835, 260])],
+        [tBrush + 1.4, L('J', 965, [835, 260])],
         [tSelf - 0.6, { look: 0.5, lookY: 0.1 }],
       ])
     : atTable
@@ -755,8 +755,8 @@ export const sh09 = (c: Ctx): SceneOut => {
   const tHand = arm(t, restHand('T', tw.x, false), [
     [0, null],
     [tIntro + 0.7, null],
-    [tIntro + 1.1, [930, 352]], // adab greeting
-    [tIntro + 1.8, [930, 352]],
+    [tIntro + 1.1, [918, 488]], // polite greeting: hand to the chest, notebook clear of the face
+    [tIntro + 1.8, [918, 488]],
     [tIntro + 2.3, null],
     [tSchool + 0.2, [700, 470]], // points out toward the road
     [tSchool + 1.6, [700, 470]],
@@ -1039,7 +1039,7 @@ export const sh12 = (c: Ctx): SceneOut => {
     cam: cutCam(c, [
       [0, [900, 500, 1.12], [960, 496, 1.18]],
       [tLoaf, [980, 440, 2.0], [990, 436, 2.08]],
-      [tPaper, [1040, 555, 2.55], [1045, 560, 2.65]],
+      [tPaper, [1060, 600, 2.9], [1065, 604, 3.0]],
     ]),
     bgFront: <DoorwayLife g={g} sid="sh12" />,
     actors: [
@@ -1141,6 +1141,7 @@ export const sh13 = (c: Ctx): SceneOut => {
       [tN - 0.2, [1060, 450, 1.9], [1070, 446, 2.0]],
       [tLook, [1350, 440, 2.2], [1345, 446, 2.3]],
       [tStraight, [1160, 600, 2.9], [1185, 598, 3.05]],
+      [tCurve + 0.2, [1280, 505, 2.15], [1290, 500, 2.25]],
     ]),
     bgFront: <DoorwayLife g={g} sid="sh13" />,
     actors: [
